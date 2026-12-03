@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1e1e1e">
+<title>Filament</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- Only the icons this app uses are downloaded. Add a name here (alphabetical) when you use a new icon. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&icon_names=add,add_circle,arrow_downward,arrow_upward,battery_1_bar,battery_3_bar,battery_full,check,chevron_right,close,cloud,cloud_upload,content_copy,dark_mode,dashboard,delete,density_medium,density_small,donut_large,download,edit,error,expand_more,grid_view,heat,history,humidity_low,humidity_mid,info,inventory,inventory_2,label,light_mode,link,location_on,login,package_2,palette,photo_camera,print,qr_code_scanner,refresh,remove,save,scale,search,settings,shopping_cart,star,sticky_note_2,sync,table_rows,tag,tune,undo,unfold_less,unfold_more,view_list,warning&display=block">
+<link rel="stylesheet" href="../../shared/hub.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="compact">
+
+<header class="appbar">
+  <a class="icon-btn home" data-hub-home href="../../" aria-label="All tools" title="All tools"><span class="ms">grid_view</span></a>
+  <div class="brand"><span class="ms">inventory_2</span><span class="txt">Filament Manager</span></div>
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-act="nav" data-view="dash"><span class="ms">dashboard</span>Dashboard</button>
+    <button class="tab" data-act="nav" data-view="stock"><span class="ms">view_list</span>Stock</button>
+    <button class="tab" data-act="nav" data-view="profiles"><span class="ms">palette</span>Profiles</button>
+    <button class="tab" data-act="nav" data-view="types"><span class="ms">donut_large</span>Spool types</button>
+    <button class="tab" data-act="nav" data-view="settings"><span class="ms">settings</span>Settings</button>
+  </nav>
+  <div class="spacer"></div>
+  <div class="sync" id="sync" data-act="sync-click" title="Sync status"><span class="dot"></span><span class="txt">Starting…</span></div>
+  <button class="icon-btn" data-act="theme" title="Light / dark"><span class="ms" id="theme-ic">dark_mode</span></button>
+</header>
+
+<main id="view"></main>
+
+<nav class="bottom-nav" id="bottom-nav">
+  <button data-act="nav" data-view="dash"><span class="ms">dashboard</span>Dashboard</button>
+  <button data-act="nav" data-view="stock"><span class="ms">view_list</span>Stock</button>
+  <button data-act="nav" data-view="profiles"><span class="ms">palette</span>Profiles</button>
+  <button data-act="nav" data-view="types"><span class="ms">donut_large</span>Types</button>
+  <button data-act="nav" data-view="settings"><span class="ms">settings</span>Settings</button>
+</nav>
+
+<div class="overlay" id="overlay" data-act="close-drawer"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+<div class="modal" id="modal"><div class="modal-box" id="modal-box"></div></div>
+<div id="toast"></div>
+<div id="tip" role="tooltip"></div>
+
+<!--
+  Hub first (settings + Google sign-in), then the app. Order matters: core.js first, main.js last.
+    js/core.js       helpers, state, backend calls (Hub.api("filament")), offline outbox and sync
+    js/lists.js      page rendering, Stock, Profiles, Spool types, name suggestions
+    js/dashboard.js  Dashboard tiles, charts and usage
+    js/settings.js   Settings page
+    js/drawer.js     side panel: spool, add spool, profile, spool type
+    js/actions.js    saving actions, label scanning, label printing, modal and toast
+    js/events.js     all click / change / key handlers (data-act="…")
+    js/main.js       start-up
+  New feature: put its code in the file that fits (or a new js/*.js before events.js), and wire
+  buttons with data-act="name" plus a case in events.js. No inline scripts or onclick="…".
+  Backend: apps-script/filament/ in this repo.
+-->
+<script src="../../config.js"></script>
+<script src="../../shared/hub.js"></script>
+<script src="js/core.js"></script>
+<script src="js/lists.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/drawer.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/events.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

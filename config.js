@@ -22,9 +22,14 @@ window.HUB_CONFIG = {
       path: "tools/ledger/",
       icon: "tools/ledger/icon.svg",
       api: "https://script.google.com/macros/s/AKfycbzKzZvst_eMaRJgRdIrMXKN_58HqBGxeQthVuMRCTsAtFEne3QiO2kQdaP5xAI5Gp7D/exec"
+    },
+    {
+      id: "filament",
+      name: "Filament",
+      description: "Spools, stock and labels",
+      path: "tools/filament/",
+      icon: "tools/filament/icon.svg",
+      api: "https://script.google.com/macros/s/AKfycbw03Eu3PjwZDapL6iUSNjN6mVgqho4CnHjRckGuIA32UtbzbUicVuSE_c2AVNflvklpYg/exec"
     }
-    // Next tool, e.g.:
-    // ,{ id: "filament", name: "Filament", description: "Spools and stock", path: "tools/filament/",
-    //    icon: "tools/filament/icon.svg", api: "https://script.google.com/macros/s/.../exec" }
   ]
 };
