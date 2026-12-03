@@ -8,7 +8,7 @@ window.HUB_CONFIG = {
   title: "RH3D Tools",
 
   // Google Cloud > APIs & Services > Credentials > your Web client > Client ID
-  googleClientId: "PASTE-YOUR-CLIENT-ID.apps.googleusercontent.com",
+  googleClientId: "568400647303-piu3vcfa96lkodaghpgaoef9h2leu319.apps.googleusercontent.com",
 
   // One entry per tool. Each tool is a folder under tools/ with its own Apps Script backend.
   //   id    short name, same as the folder name
@@ -21,7 +21,7 @@ window.HUB_CONFIG = {
       description: "Income, expenses, plan and audience",
       path: "tools/ledger/",
       icon: "tools/ledger/icon.svg",
-      api: ""   // e.g. "https://script.google.com/macros/s/AKfy.../exec"
+      api: "https://script.google.com/macros/s/AKfycbzKzZvst_eMaRJgRdIrMXKN_58HqBGxeQthVuMRCTsAtFEne3QiO2kQdaP5xAI5Gp7D/exec"
     }
     // Next tool, e.g.:
     // ,{ id: "filament", name: "Filament", description: "Spools and stock", path: "tools/filament/",
