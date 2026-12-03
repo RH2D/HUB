@@ -1,0 +1,18 @@
+.brand .home{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--hub-muted);border:1px solid var(--hub-line);flex:none}
+.brand .home:hover{color:var(--hub-accent);border-color:var(--hub-accent)}
+.card{background:var(--hub-panel);border:1px solid var(--hub-line);border-radius:14px;padding:16px;margin:0 0 16px}
+.card h2{font-family:var(--hub-display);font-size:1.05rem;margin:0 0 12px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--hub-muted)}
+.fields input{font:inherit;color:var(--hub-ink);background:var(--hub-bg);border:1px solid var(--hub-line);border-radius:8px;padding:9px 10px;min-height:40px;box-sizing:border-box;width:100%}
+.row{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.btn.ghost{background:transparent;color:var(--hub-ink);border:1px solid var(--hub-line)}
+.btn.sm{padding:5px 10px;min-height:32px;font-size:.82rem}
+.msg{min-height:1.2em;margin:0 0 12px;color:var(--hub-muted)}
+.msg.bad{color:var(--hub-bad)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--hub-line);vertical-align:top}
+th{color:var(--hub-muted);font-weight:500;font-size:.8rem}
+td.act{white-space:nowrap;text-align:right}
+.empty{color:var(--hub-muted);padding:8px 0}

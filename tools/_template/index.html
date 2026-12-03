@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#00788a">
+<title>New tool</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../shared/hub.css">
+<link rel="stylesheet" href="../../hub-page.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="bar">
+  <div class="brand">
+    <a class="home" data-hub-home href="../../" aria-label="All tools" title="All tools"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></a>
+    <h1 id="title">New tool</h1>
+  </div>
+  <span data-hub-account></span>
+</header>
+<main class="wrap">
+  <p class="msg" id="msg" role="status"></p>
+  <form class="card" id="form" autocomplete="off">
+    <h2 id="formTitle">Add an item</h2>
+    <div class="fields" id="fields"></div>
+    <div class="row"><button type="button" class="btn ghost" id="cancel" hidden>Cancel</button><button type="submit" class="btn" id="save">Add</button></div>
+  </form>
+  <div class="card"><div class="tablewrap"><table id="table"></table></div></div>
+</main>
+<script src="../../config.js"></script>
+<script src="../../shared/hub.js"></script>
+<script src="app.js"></script>
+</body></html>

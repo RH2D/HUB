@@ -1,0 +1,358 @@
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RH3D Ledger</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#00788a">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+html{-webkit-text-size-adjust:100%}body{margin:0}img{max-width:100%}
+/* Layout: a workshop ledger. Sticky tab bar, summary tiles first, then charts, then the tables you work in. */
+:root{
+  --bg:#f4f6f5; --panel:#ffffff; --ink:#17201d; --muted:#5d6b66; --line:#dde3e0; --soft:#eaefed;
+  --accent:#00788a; --accent-ink:#ffffff; --accent-soft:#d8eef1;
+  --good:#1f8a4c; --bad:#c0392b; --warn:#b7791f; --grid:#e3e8e6; --ref:#8a9893;
+  --c1:#00788a; --c2:#e08a1e; --c3:#6b5bd6; --c4:#2f9e5b; --c5:#d4497a; --c6:#4a90c9; --c7:#9a7b4f; --c8:#7d8a86; --c9:#b0b8b5;
+  --f-display:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101614; --panel:#18201d; --ink:#e6ece9; --muted:#9aa8a2; --line:#2a3531; --soft:#1f2925;
+  --accent:#3fb6c6; --accent-ink:#06191c; --accent-soft:#163a3f;
+  --good:#4cc283; --bad:#e8705f; --warn:#e0a84a; --grid:#25302c; --ref:#6f7d78;
+  --c1:#3fb6c6; --c2:#f0a347; --c3:#9a8cf0; --c4:#56c486; --c5:#ec7aa1; --c6:#73b2e6; --c7:#c3a170; --c8:#8d9a96; --c9:#5d6965;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101614; --panel:#18201d; --ink:#e6ece9; --muted:#9aa8a2; --line:#2a3531; --soft:#1f2925;
+  --accent:#3fb6c6; --accent-ink:#06191c; --accent-soft:#163a3f;
+  --good:#4cc283; --bad:#e8705f; --warn:#e0a84a; --grid:#25302c; --ref:#6f7d78;
+  --c1:#3fb6c6; --c2:#f0a347; --c3:#9a8cf0; --c4:#56c486; --c5:#ec7aa1; --c6:#73b2e6; --c7:#c3a170; --c8:#8d9a96; --c9:#5d6965;
+  color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.topin{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.brand{font-family:var(--f-display);font-weight:700;font-size:18px;letter-spacing:.01em;display:flex;gap:8px;align-items:baseline}
+.brand small{font-family:var(--f-mono);font-size:11px;color:var(--muted);font-weight:400}
+nav.tabs{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none}
+nav.tabs a{white-space:nowrap}
+@media (max-width:640px){nav.tabs{order:3;flex-basis:100%}.brand{flex:1}}
+nav.tabs a{padding:6px 10px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:500}
+nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--ink)}
+nav.tabs a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--muted);padding:5px 9px;font:inherit;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+h2{font-size:18px;font-weight:600}
+h3{font-size:15px;font-weight:600}
+.view{display:grid;gap:20px;padding-top:20px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.note{color:var(--muted);font-size:13px}
+.banner{padding:10px 14px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:13px}
+.banner.warn{border-color:var(--warn)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:4px;min-width:0}
+.tile .lab{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tile .val{font-family:var(--f-mono);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .sub{font-size:12px;color:var(--muted)}
+.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;background:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:var(--f-body);font-size:11px;fill:var(--muted)}
+.chart .num{font-family:var(--f-mono)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+td.wrap{white-space:normal;min-width:160px}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table.help td,table.help th{vertical-align:top;white-space:normal}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.pill.inc{background:var(--accent-soft)}
+form.f{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+label.fl{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500;min-width:0}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+textarea{min-height:150px;font-family:var(--f-mono);font-size:12px}
+.full{grid-column:1/-1}
+button.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 14px;border-radius:6px;cursor:pointer}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.btn.danger{color:var(--bad)}
+button.btn.sm{padding:3px 8px;font-size:12px;font-weight:500}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;z-index:20}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.plist li{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.plist li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.plist li.done span{color:var(--muted);text-decoration:line-through}
+.plist input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.plist .x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;padding:0 4px}
+.padd{display:flex;gap:8px}
+.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+@media (prefers-reduced-motion: no-preference){.meter i{transition:width .4s ease}}
+.brand .home{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;color:var(--muted);border:1px solid var(--line);align-self:center;text-decoration:none}.brand .bt{white-space:nowrap}a.btn,a.btn:visited{color:var(--ink)}.brand .home:hover{color:var(--accent);border-color:var(--accent)}
+</style>
+<link rel="stylesheet" href="../../shared/hub.css">
+</head><body>
+
+<header class="top"><div class="topin">
+  <div class="brand"><a class="home" data-hub-home href="../../" aria-label="All tools" title="All tools"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></a><span class="bt">RH3D Ledger</span> <small id="syncState">loading…</small></div>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#overview">Overview</a><a href="#plan">Plan</a><a href="#add">Add</a><a href="#entries">Entries</a><a href="#events">Events</a><a href="#audience">Audience</a><a href="#setup">Setup</a><a href="#help">Help</a>
+  </nav>
+  <div class="seg" role="group" aria-label="Currency shown">
+    <button type="button" id="curUSD" aria-pressed="true">USD</button><button type="button" id="curCZK" aria-pressed="false">CZK</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <div id="banner" class="banner warn" hidden style="margin-top:16px"></div>
+
+  <!-- OVERVIEW -->
+  <section class="view" id="v-overview">
+    <div class="row">
+      <h2>Overview</h2><span class="spacer"></span>
+      <label class="fl" style="grid-auto-flow:column;align-items:center;gap:8px">Year <select id="yearSel"></select></label>
+      <div class="seg" role="group" aria-label="Count income by">
+        <button type="button" id="modeEarned" aria-pressed="true" title="Vendor payouts covering several months are spread over those months">Month earned</button><button type="button" id="modeCash" aria-pressed="false" title="Counted in the month the money arrived">Month paid</button>
+      </div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="card">
+      <div class="row"><h3 id="monthlyTitle">Monthly income</h3><span class="spacer"></span><span class="note">Triangles mark events. Hover for details.</span></div>
+      <div id="monthlyChart"></div>
+      <div class="legend" id="monthlyLegend"></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Income by source</h3><div id="sourceChart"></div><div class="note" id="sourceNote"></div></div>
+      <div class="card"><h3>Year against year</h3><div id="yoyChart"></div><div class="legend" id="yoyLegend"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Expenses by category</h3><div id="expChart"></div></div>
+      <div class="card"><h3>Patreon paid members</h3><div id="patChart"></div><div class="note">From the monthly snapshots in Audience.</div></div>
+    </div>
+    <div class="card"><h3 id="monthTableTitle">Month by month</h3><div class="tablewrap"><table id="monthTable"></table></div></div>
+  </section>
+
+  <!-- PLAN -->
+  <section class="view" id="v-plan" hidden>
+    <div class="row"><h2>Plan</h2><span class="spacer"></span><span class="note" id="planDone"></span></div>
+    <div class="banner" id="milestoneBox"></div>
+    <div class="card"><div class="row"><h3>Today's blocks</h3><span class="spacer"></span><span class="note">Late, early, staying longer or a day off</span></div>
+      <div class="chips" id="dayBlocks"></div>
+      <form class="f" id="editForm" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        <label class="fl">Change<select id="edOp"><option value="shiftBy">Shift by</option><option value="startAt">Start at</option><option value="endAt">End the day at</option><option value="skip">Skip (no work)</option><option value="unskip">Bring back skipped</option></select></label>
+        <label class="fl" id="edMinW">Minutes<select id="edMin"></select></label>
+        <label class="fl" id="edAtW" hidden>Time<input type="time" id="edAt" step="300"></label>
+        <label class="fl" id="edScopeW">Which blocks<select id="edScope"><option value="day">Rest of today</option><option value="morning">Morning (before lunch)</option><option value="afternoon">Afternoon (after lunch)</option><option value="block">Current or next block only</option></select></label>
+        <label class="fl" id="edLunchW">Lunch and breaks<select id="edLunch"><option value="fixed">Stay where they are</option><option value="moves">Move too</option></select></label>
+        <div class="full row"><span class="note" id="shiftMsg">Pick a change to see what it does.</span><span class="spacer"></span><button type="submit" class="btn primary" id="edApply">Apply</button></div>
+      </form>
+      <div class="note">Only today's copies of the events change in your calendar, and the weekly series stays the same. Lunch and breaks stay put unless you say otherwise: the block before a break gets shorter or longer instead. Skipped blocks stay in the calendar and the display hides them.</div></div>
+    <div class="grid2">
+      <div class="card"><div class="row"><h3 id="todayTitle">Today</h3><span class="spacer"></span><span class="note">Keep it to 3</span></div><ul class="plist" id="listToday"></ul>
+        <form class="padd" data-kind="task" data-day="today"><input type="text" id="addToday" placeholder="Add a task for today" maxlength="160" aria-label="New task for today"><button class="btn" type="submit">Add</button></form></div>
+      <div class="card"><div class="row"><h3 id="tomorrowTitle">Tomorrow</h3><span class="spacer"></span><span class="note">Plan it before you finish today</span></div><ul class="plist" id="listTomorrow"></ul>
+        <form class="padd" data-kind="task" data-day="tomorrow"><input type="text" id="addTomorrow" placeholder="Add a task for tomorrow" maxlength="160" aria-label="New task for tomorrow"><button class="btn" type="submit">Add</button></form></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="row"><h3>This week's goals</h3><span class="spacer"></span><span class="note">At most 3</span></div><ul class="plist" id="listGoals"></ul>
+        <form class="padd" data-kind="goal" data-day="today"><input type="text" id="addGoal" placeholder="Add a goal for this week" maxlength="160" aria-label="New weekly goal"><button class="btn" type="submit">Add</button></form></div>
+      <div class="card"><div class="row"><h3>Milestones</h3><span class="spacer"></span><span class="note">The first one is the main one</span></div><ul class="plist" id="listMs"></ul>
+        <form class="padd" data-kind="milestone" data-day="today"><input type="text" id="addMs" placeholder="e.g. Virtu: final BOM sent" maxlength="160" aria-label="New milestone"><button class="btn" type="submit">Add</button></form>
+        <div class="note">Tick one when it's reached. The display's Week screen shows up to 3.</div></div>
+    </div>
+  </section>
+
+  <!-- ADD -->
+  <section class="view" id="v-add" hidden>
+    <h2 id="addTitle">Add income or expense</h2>
+    <div class="card">
+      <div class="seg" role="group" aria-label="Entry type">
+        <button type="button" id="tIncome" aria-pressed="true">Income</button><button type="button" id="tExpense" aria-pressed="false">Expense</button>
+      </div>
+      <form class="f" id="entryForm" novalidate>
+        <label class="fl">Date received or paid<input type="date" id="eDate" required></label>
+        <label class="fl">Amount<input type="number" id="eAmount" step="0.01" min="0" inputmode="decimal" required placeholder="0.00"></label>
+        <label class="fl">Currency<select id="eCur"><option>USD</option><option>CZK</option><option>EUR</option></select></label>
+        <label class="fl" id="eRateWrap" hidden><span id="eRateLab">CZK per 1 USD</span><input type="number" id="eRate" step="0.0001" min="0" inputmode="decimal"><span class="note" id="eRateSrc" style="font-size:11px"></span></label>
+        <label class="fl"><span id="eCatLab">Source</span><select id="eCat"></select></label>
+        <label class="fl incOnly">Earned from month<input type="month" id="ePeriod"></label>
+        <label class="fl incOnly">Covers how many months<input type="number" id="eMonths" min="1" max="24" step="1" value="1"></label>
+        <label class="fl full">Note<input type="text" id="eNote" placeholder="e.g. Q3 payout, filament for Virtu prototype"></label>
+        <div class="full row">
+          <div class="chips" id="quickCats"></div><span class="spacer"></span>
+          <button type="button" class="btn" id="eCancel" hidden>Cancel edit</button>
+          <button type="submit" class="btn primary" id="eSave">Save entry</button>
+        </div>
+      </form>
+      <div class="note">A vendor that pays 3 months at once: put the payout date, the first month it covers, and 3. The Overview then spreads it evenly over those months.</div>
+    </div>
+  </section>
+
+  <!-- ENTRIES -->
+  <section class="view" id="v-entries" hidden>
+    <div class="row"><h2>Entries</h2><span class="spacer"></span>
+      <select id="fYear" aria-label="Year"></select>
+      <select id="fType" aria-label="Type"><option value="">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select>
+      <select id="fCat" aria-label="Source or category"><option value="">All sources and categories</option></select>
+    </div>
+    <div class="card"><div class="tablewrap"><table id="entryTable"></table></div><div class="note" id="entrySum"></div></div>
+  </section>
+
+  <!-- EVENTS -->
+  <section class="view" id="v-events" hidden>
+    <h2>Events</h2>
+    <p class="note" style="margin:0">Log launches, sponsor deals, videos, Patreon posts and giveaways. They show as markers on the monthly chart so you can see what moved the numbers.</p>
+    <div class="card">
+      <form class="f" id="eventForm" novalidate>
+        <label class="fl">Date<input type="date" id="evDate" required></label>
+        <label class="fl">Kind<select id="evKind"></select></label>
+        <label class="fl">Title<input type="text" id="evTitle" required placeholder="e.g. Comeback video"></label>
+        <label class="fl full">Note or link<input type="text" id="evNote" placeholder="Views after a week, link, anything useful"></label>
+        <div class="full row"><span class="spacer"></span><button type="submit" class="btn primary">Save event</button></div>
+      </form>
+    </div>
+    <div class="card"><div class="tablewrap"><table id="eventTable"></table></div></div>
+  </section>
+
+  <!-- AUDIENCE -->
+  <section class="view" id="v-audience" hidden>
+    <h2>Audience</h2>
+    <p class="note" style="margin:0">Once a month, write down your numbers. Saving the same month again replaces it.</p>
+    <div class="card">
+      <form class="f" id="audForm" novalidate>
+        <label class="fl">Month<input type="month" id="aMonth" required></label>
+        <label class="fl">Patreon paid<input type="number" id="aPatPaid" min="0"></label>
+        <label class="fl">Patreon free<input type="number" id="aPatFree" min="0"></label>
+        <label class="fl">YouTube subscribers<input type="number" id="aYT" min="0"></label>
+        <label class="fl">Instagram followers<input type="number" id="aIG" min="0"></label>
+        <label class="fl">Discord members<input type="number" id="aDC" min="0"></label>
+        <div class="full row"><span class="spacer"></span><button type="submit" class="btn primary">Save month</button></div>
+      </form>
+    </div>
+    <div class="card"><div class="tablewrap"><table id="audTable"></table></div></div>
+  </section>
+
+  <!-- SETUP -->
+  <section class="view" id="v-setup" hidden>
+    <h2>Setup</h2>
+    <div class="card">
+      <h3>Signed in</h3>
+      <div class="row"><span data-hub-account></span><span class="spacer"></span><a class="btn" data-hub-home href="../../" style="text-decoration:none">All tools</a></div>
+      <p class="note" style="margin:8px 0 0">Every request is checked against your Google sign-in by the Apps Script backend. This page holds no data or keys.</p>
+    </div>
+    <div class="card">
+      <h3>Goals and exchange rates</h3>
+      <form class="f" id="setForm" novalidate>
+        <label class="fl">Minimum monthly goal (USD)<input type="number" id="sMin" min="0"></label>
+        <label class="fl">Target monthly goal (USD)<input type="number" id="sTarget" min="0"></label>
+        <label class="fl">Fallback CZK per 1 USD<input type="number" id="sCZK" step="0.01" min="0"></label>
+        <label class="fl">Fallback EUR per 1 USD<input type="number" id="sEUR" step="0.001" min="0"></label>
+        <label class="fl">Work calendar name<input type="text" id="sCal"></label>
+        <label class="fl">Work starts<input type="time" id="sStart"></label>
+        <label class="fl">Work ends<input type="time" id="sEnd"></label>
+        <label class="fl full">Income sources, one per line. Add " | spike" for income that is not steady (sponsors, launches).<textarea id="sSources"></textarea></label>
+        <label class="fl full">Expense categories, one per line<textarea id="sExp"></textarea></label>
+        <div class="full row"><span class="note">New entries get the Czech National Bank rate for their date automatically, and each entry keeps its own rate. These fallback rates are used only when the ČNB rate can't be fetched, and for the CZK display switch. You can also edit these on the Settings tab of the Sheet.</span><span class="spacer"></span><button type="submit" class="btn primary">Save setup</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Your Sheet and import</h3>
+      <div class="row"><a class="btn" id="sheetLink" href="#" target="_blank" rel="noopener" style="text-decoration:none">Open the Google Sheet</a><button type="button" class="btn" id="reloadBtn">Reload from Sheet</button></div>
+      <p class="note" style="margin:0">Import entries from a CSV with the columns <code>date,type,source,amount,currency,period_start,months,note</code>. Type is income or expense. Everything is saved in your Google Sheet, so you can also type or fix rows there and press Reload.</p>
+      <div class="row"><input type="file" id="impFile" accept=".csv,text/csv" style="max-width:320px"><button type="button" class="btn" id="impBtn">Import</button><span class="note" id="impMsg"></span></div>
+    </div>
+  </section>
+  <!-- HELP -->
+  <section class="view" id="v-help" hidden>
+    <h2>Help</h2>
+    <div class="card">
+      <h3>Time blocks (the RH3D Work calendar)</h3>
+      <p class="note" style="margin:0">Each event in the <b>RH3D Work</b> Google Calendar is one block on the display. Use timed events, not all-day ones, and keep them back to back without overlaps. Name each one <code>Type: what</code>, for example <code>Design: Virtu motor mount</code>. The display colours a block with the event's own colour from Google Calendar. If the event has no colour of its own, the type word sets the colour.</p>
+      <div class="tablewrap"><table class="help">
+        <thead><tr><th>Type word</th><th>Calendar colour</th><th>Use it for</th></tr></thead>
+        <tbody>
+          <tr><td><code>Design</code> / <code>CAD</code></td><td><span class="sw" style="background:#3F51B5"></span>Blueberry</td><td>CAD, engineering, deep work</td></tr>
+          <tr><td><code>Docs</code></td><td><span class="sw" style="background:#7986CB"></span>Lavender</td><td>Build manuals, website, BOM</td></tr>
+          <tr><td><code>Build</code> / <code>Film</code> / <code>Shoot</code></td><td><span class="sw" style="background:#F4511E"></span>Tangerine</td><td>Bench builds, tests, filming, shorts</td></tr>
+          <tr><td><code>Edit</code> / <code>Publish</code> / <code>Post</code></td><td><span class="sw" style="background:#8E24AA"></span>Grape</td><td>Video editing, publishing, Patreon posts</td></tr>
+          <tr><td><code>Admin</code> / <code>Review</code> / <code>Numbers</code></td><td><span class="sw" style="background:#039BE5"></span>Peacock</td><td>Numbers, email, sponsors, the weekly review</td></tr>
+          <tr><td><code>Community</code> / <code>Discord</code></td><td><span class="sw" style="background:#E67C73"></span>Flamingo</td><td>Discord, comments, messages</td></tr>
+          <tr><td><code>Side</code></td><td><span class="sw" style="background:#0B8043"></span>Basil</td><td>RC truck, add-ons, macropad</td></tr>
+          <tr><td><code>Stream</code> / <code>Live</code></td><td><span class="sw" style="background:#D50000"></span>Tomato</td><td>Live streams</td></tr>
+          <tr><td><code>Break</code> / <code>Lunch</code></td><td><span class="sw" style="background:#616161"></span>Graphite</td><td>Lunch and breaks</td></tr>
+        </tbody></table></div>
+      <p class="note" style="margin:0"><b>Change one day only:</b> open that day's event, edit the title or time, and choose <b>This event</b> when Calendar asks. The weekly series stays as it is.</p>
+    </div>
+
+    <div class="card">
+      <h3>Week template</h3>
+      <p class="note" style="margin:0">The weekly schedule from your plan, with each day themed so you switch tasks less. The button below creates it as repeating weekly events in the RH3D Work calendar, starting this Monday and coloured by type. It can only run once. To remove the template, delete the series in Google Calendar.</p>
+      <div class="tablewrap"><table class="help">
+        <thead><tr><th>Day</th><th>08:00–08:30</th><th>08:30–12:00</th><th>12:30–16:00</th><th>16:00–16:30</th></tr></thead>
+        <tbody>
+          <tr><td>Mon: plan + design</td><td>Community</td><td>Admin: numbers and week plan (1 h), then Design: CAD</td><td>Design: main project CAD</td><td>Build: shoot a short</td></tr>
+          <tr><td>Tue: design</td><td>Community</td><td>Design: CAD, no interruptions</td><td>Docs: docs and build manual</td><td>Build: shoot a short</td></tr>
+          <tr><td>Wed: build + film</td><td>Community</td><td>Build: bench build, cameras rolling</td><td>Build: bench build or live stream</td><td>Admin: back up footage</td></tr>
+          <tr><td>Thu: edit + publish</td><td>Community</td><td>Edit: long video or shorts</td><td>Publish: video, Patreon post, changelog</td><td>Community: reply to comments</td></tr>
+          <tr><td>Fri: side + business</td><td>Community</td><td>Side: RC truck, add-ons, macropad</td><td>Design: E3NG upkeep (2 h), Admin: sponsor and vendor emails</td><td>Review: weekly review</td></tr>
+        </tbody></table></div>
+      <p class="note" style="margin:0">Lunch is 12:00–12:30 every day. Keep Tuesday free of meetings and email. If a week slips, cut the side project first, then the long video.</p>
+      <div class="row"><button type="button" class="btn primary" id="tplBtn">Create the week template in Google Calendar</button><span class="note" id="tplMsg"></span></div>
+    </div>
+
+    <div class="card">
+      <h3>Plan tab</h3>
+      <ul class="note" style="margin:0;padding-left:18px;display:grid;gap:4px">
+        <li><b>Tasks:</b> up to 3 a day. Add tomorrow's before you finish work. A ticked task stays ticked for that day and then drops off. An <b>unfinished task carries over</b> to today, marked "from Fri", for up to 14 days, until you tick it or remove it with ×.</li>
+        <li><b>Week goals:</b> up to 3 outcomes for the week. Set them in the Friday review or on Monday morning. They belong to that week only.</li>
+        <li><b>Milestones:</b> add as many as you like. The first open one is the main one and shows on the Plan page and the display. Tick one when it's reached, and the next one moves up.</li>
+        <li><b>Changing today:</b> on the display, tap the current block for the quick fixes: <b>Started now</b>, <b>Done now</b> and <b>+15 min</b>. The pencil on the Today tab, or the Today's blocks card here, has the bigger changes: shift by, start at, end the day at, and skip. Lunch and breaks stay put unless you choose otherwise. Each change says what it will do before you apply it. Started and Done taps are written to the Sheet's Time log tab, so you can compare the plan with what really happened.</li>
+        <li>Ticking on the display saves to the Sheet straight away. Everything stays in the Sheet's Plan tab as history.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>Office display</h3>
+      <ul class="note" style="margin:0;padding-left:18px;display:grid;gap:4px">
+        <li><b>Now:</b> the current block with time left, the next block, and today's tasks. Tap a task to tick it.</li>
+        <li><b>Week:</b> milestones, the week's goals (tap to tick) and how many things you finished this week.</li>
+        <li><b>Money:</b> this month against your minimum and target, the 3-month average, the steady share, and days since the last entry (amber after 7 days).</li>
+        <li><b>Focus:</b> a 25 or 50 minute timer.</li>
+        <li><b>Prompts:</b> a chime and amber LED 5 minutes before a block ends. <b>Monday numbers</b> (Mon 08:30–12:00): 30 minutes logging last week's income, expenses and audience here. <b>Friday review</b> (Fri from 15:30): what shipped, and next week's 3 goals. Tap OK to hide a prompt for the day.</li>
+        <li><b>Settings</b> (gear icon): theme, brightness, chimes, rotation, touch calibration, Wi-Fi and keys. It syncs every 2 minutes.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>Routine</h3>
+      <div class="tablewrap"><table class="help"><tbody>
+        <tr><td><b>Every day, end of work</b></td><td>Tick what's done and add tomorrow's 3 tasks on the Plan tab.</td></tr>
+        <tr><td><b>Monday morning</b></td><td>Monday numbers: add last week's income and expenses (Add), update Audience, check the Overview.</td></tr>
+        <tr><td><b>Friday 16:00</b></td><td>Weekly review: what shipped, log events (launches, sponsors, videos), set next week's 3 goals.</td></tr>
+        <tr><td><b>Week 4 of the month</b></td><td>Monthly numbers, newsletter, check BOM links, sponsor pitches.</td></tr>
+      </tbody></table></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="../../config.js"></script>
+<script src="../../shared/hub.js"></script>
+<script src="app.js"></script>
+</body></html>
+

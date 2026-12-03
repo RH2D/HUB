@@ -1,0 +1,30 @@
+/*
+ * RH3D Hub settings. This file is public (it is on GitHub Pages), and that is fine:
+ * nothing here is secret. The Google client ID and the Apps Script URLs are useless
+ * without signing in to an allowed Google account, which each backend checks itself.
+ * Do NOT put email addresses, keys or passwords here.
+ */
+window.HUB_CONFIG = {
+  title: "RH3D Tools",
+
+  // Google Cloud > APIs & Services > Credentials > your Web client > Client ID
+  googleClientId: "PASTE-YOUR-CLIENT-ID.apps.googleusercontent.com",
+
+  // One entry per tool. Each tool is a folder under tools/ with its own Apps Script backend.
+  //   id    short name, same as the folder name
+  //   api   the tool's Apps Script web app URL (ends in /exec)
+  //   icon  an SVG in the tool's folder
+  tools: [
+    {
+      id: "ledger",
+      name: "Ledger",
+      description: "Income, expenses, plan and audience",
+      path: "tools/ledger/",
+      icon: "tools/ledger/icon.svg",
+      api: ""   // e.g. "https://script.google.com/macros/s/AKfy.../exec"
+    }
+    // Next tool, e.g.:
+    // ,{ id: "filament", name: "Filament", description: "Spools and stock", path: "tools/filament/",
+    //    icon: "tools/filament/icon.svg", api: "https://script.google.com/macros/s/.../exec" }
+  ]
+};
