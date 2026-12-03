@@ -1,0 +1,16 @@
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Local notes, backups and anything private: never publish
+*.local.*
+*.bak
+*.zip
+.env*
+private/
