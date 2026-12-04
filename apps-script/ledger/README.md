@@ -1,0 +1,30 @@
+# Ledger backend
+
+The Apps Script attached to the ledger Google Sheet. The page is `tools/ledger/` in this repo, and it
+reaches this script through the hub with your Google sign-in.
+
+| File | What it is |
+|---|---|
+| `Code.gs` | The backend: entries, events, audience, plan, settings, sources and categories, links, office display. |
+| `Auth.gs` | The hub's shared sign-in check. Same file as in the filament script, never edited per tool. |
+
+## Updating to 3.0 (fees, sources with colours, links), about 3 min
+
+1. Open the ledger Sheet, then **Extensions > Apps Script**.
+2. **Code.gs**: select all, paste this folder's `Code.gs` over it, save. (`Auth.gs` is unchanged.)
+3. **Deploy > Manage deployments**, select the existing web app, press the pencil, set
+   **Version: New version**, then **Deploy**. The `/exec` URL stays the same.
+
+The first time the page loads after that, the script:
+
+- adds five columns at the end of the **Entries** tab: `source_id`, `original`, `platform_fee`, `payment_fee`, `adjustment`;
+- creates a **Labels** tab from your old Setup lists (sources keep the colours they have today) and links each entry to its source or category by name;
+- creates an empty **Links** tab for the favourite links.
+
+Nothing is deleted. The old `sources` and `expenseCats` rows on the Settings tab stay but are no longer used.
+Existing entries keep their amount as the final amount.
+
+## Adding features later
+
+- A new thing the page needs from the Sheet: add a function to `Code.gs`, add it to `API`, paste, deploy a new version.
+- New columns go at the end of a tab in `SHEETS`; `ensureSheets_` adds them to the existing tab.

@@ -6,11 +6,15 @@ const DEFAULTS={goalMin:3000,goalTarget:4000,rates:{USD:1,CZK:21.5,EUR:0.86},
   expenseCats:["Parts & prototyping","Filament","Tools & equipment","Video gear","Software & subscriptions","Shipping","Giveaways","Office","Other"]};
 const EVENT_KINDS=["Long video","Short / Reel","Patreon post","Live stream","Project release","Sponsor deal","Giveaway","Other"];
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const S={ready:false,sheetUrl:"",entries:[],events:[],aud:[],settings:clone(DEFAULTS),year:new Date().getFullYear(),cur:"USD",mode:"earned",etype:"income",editId:null,readOnly:false};
+const S={ready:false,sheetUrl:"",entries:[],events:[],aud:[],labels:[],links:[],labDirty:{},settings:clone(DEFAULTS),basis:"final",year:new Date().getFullYear(),cur:"USD",mode:"earned",etype:"income",editId:null,readOnly:false};
 /* ---- backend: the ledger's Apps Script, called through the hub's sign-in (shared/hub.js) ---- */
 const LEDGER=Hub.api("ledger");
 function api(fn){const args=[].slice.call(arguments,1);return LEDGER.call(fn,...args)}
-async function reload(){setSync("loading…");try{const d=await api("getAll");S.entries=d.entries||[];S.events=d.events||[];S.aud=d.aud||[];S.settings={...clone(DEFAULTS),...d.settings,rates:{...DEFAULTS.rates,...((d.settings||{}).rates||{})}};S.sheetUrl=d.sheetUrl||"";S.ready=true;const l=$("sheetLink");if(/^https:\/\//.test(S.sheetUrl))l.href=S.sheetUrl;setSync("saved in Google Sheets");$("banner").hidden=true;renderSetup(false);render();if(!S.editId&&!S.rateTyped)fillRate();loadPlan()}catch(e){setSync("offline");const b=$("banner");b.hidden=false;b.textContent="Could not read the Sheet: "+((e&&e.message)||"unknown error")+" Press Reload from Sheet under Setup to try again."}}
+async function reload(){setSync("loading…");try{const d=await api("getAll");S.entries=d.entries||[];S.events=d.events||[];S.aud=d.aud||[];S.labels=d.labels||oldLabels(d);S.links=d.links||[];S.oldBackend=!d.labels;S.settings={...clone(DEFAULTS),...d.settings,rates:{...DEFAULTS.rates,...((d.settings||{}).rates||{})}};S.sheetUrl=d.sheetUrl||"";S.ready=true;const l=$("sheetLink");if(/^https:\/\//.test(S.sheetUrl))l.href=S.sheetUrl;setSync("saved in Google Sheets");$("banner").hidden=!S.oldBackend;if(S.oldBackend)$("banner").textContent="The ledger's Apps Script is an older version: fees, colours, reminders and links need the new Code.gs. See apps-script/ledger/README.md.";renderSetup(false);render();if(!S.editId&&!S.rateTyped)fillRate();loadPlan()}catch(e){setSync("offline");const b=$("banner");b.hidden=false;b.textContent="Could not read the Sheet: "+((e&&e.message)||"unknown error")+" Press Reload from Sheet under Setup to try again."}}
+/* An Apps Script from before 3.0 sends the old Setup lists instead of labels: show those until it is updated. */
+function oldLabels(d){const st=d.settings||{};const inc=(st.sources||DEFAULTS.sources).map((x,i)=>({id:"",kind:"income",name:x.name,color:"c"+(i%9+1),steady:!!x.stable,remind:0}));
+  const exp=(st.expenseCats||DEFAULTS.expenseCats).map(n=>({id:"",kind:"expense",name:n,color:"",steady:false,remind:0}));
+  (d.entries||[]).forEach(e=>{if(!e.src&&[...inc,...exp].some(l=>l.kind===e.type&&l.name===e.cat))e.src="old:"+e.cat});return inc.concat(exp)}
 function clone(o){return JSON.parse(JSON.stringify(o))}
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 const $=id=>document.getElementById(id);
@@ -21,15 +25,23 @@ function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 function ymOf(d){return String(d||"").slice(0,7)}
 function addM(ym,k){let y=+ym.slice(0,4),m=+ym.slice(5,7)-1+k;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+"-"+String(m+1).padStart(2,"0")}
 function curYM(){return ymOf(today())}
-function num(v){const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:0}
+function num(v){const n=parseFloat(String(v).replace(/\s/g,"").replace(",","."));return isFinite(n)?n:0}
+function numOrNull(v){const t=String(v==null?"":v).trim();if(t==="")return null;const n=parseFloat(t.replace(/\s/g,"").replace(",","."));return isFinite(n)?n:null}
+function r2(v){return Math.round(v*100)/100}
 function fmt(usd,opt){opt=opt||{};let v=usd;let s;
-  if(S.cur==="CZK"){v=usd*(S.settings.rates.CZK||1);s=Math.round(v).toLocaleString("cs-CZ")+" Kč"}
-  else{s="$"+(opt.cents?v.toFixed(2):Math.round(v).toLocaleString("en-US"))}
-  return s}
+  if(S.cur==="CZK"){v=usd*(S.settings.rates.CZK||1);s=Math.abs(Math.round(v)).toLocaleString("cs-CZ")+" Kč"}
+  else{s="$"+(opt.cents?Math.abs(v).toFixed(2):Math.abs(Math.round(v)).toLocaleString("en-US"))}
+  return (Math.round(v*100)<0?"−":"")+s}
 function fmtShort(usd){let v=S.cur==="CZK"?usd*(S.settings.rates.CZK||1):usd;const a=Math.abs(v);let s=a>=1e6?(a/1e6).toFixed(1)+"M":a>=1e3?(a/1e3).toFixed(a>=1e4?0:1)+"k":Math.round(a)+"";return (v<0?"-":"")+(S.cur==="CZK"?s+" Kč":"$"+s)}
-function sourceList(){return S.settings.sources||[]}
-function isStable(name){const s=sourceList().find(x=>x.name===name);return s?!!s.stable:false}
-function colorFor(name){const i=sourceList().findIndex(x=>x.name===name);return "var(--c"+((i<0?8:i%9)+1)+")"}
+/* Income sources and expense categories live in the Sheet's Labels tab, each with a fixed id and colour. */
+function labelsOf(kind){return (S.labels||[]).filter(l=>l.kind===kind)}
+function labelByName(kind,name){return labelsOf(kind).find(l=>l.name===name)}
+function sourceList(){return labelsOf("income").map(l=>({name:l.name,stable:!!l.steady}))}
+function expenseCats(){return labelsOf("expense").map(l=>l.name)}
+function isStable(name){const l=labelByName("income",name);return l?!!l.steady:false}
+function colorCss(c){return /^c([1-9]|1[0-2])$/.test(c||"")?`var(--${c})`:/^#[0-9a-f]{6}$/i.test(c||"")?c:""}
+function colorFor(name,kind){kind=kind||"income";const l=labelByName(kind,name);if(!l)return "var(--ref)";return colorCss(l.color)||(kind==="expense"?"var(--bad)":"var(--c8)")}
+function linkFor(labelId){return labelId?(S.links||[]).find(k=>k.source===labelId):null}
 
 /* ---------- aggregation ---------- */
 function agg(){ // returns map ym -> {inc:{src:usd}, exp:{cat:usd}, incT, expT, stable}
@@ -44,7 +56,7 @@ function agg(){ // returns map ym -> {inc:{src:usd}, exp:{cat:usd}, incT, expT, 
 function yearsWithData(M){const ys=new Set([new Date().getFullYear()]);Object.keys(M).forEach(k=>ys.add(+k.slice(0,4)));S.events.forEach(e=>ys.add(+String(e.date).slice(0,4)));return [...ys].filter(y=>y>2000).sort((a,b)=>b-a)}
 
 /* ---------- rendering ---------- */
-function render(){renderYearSelects();renderOverview();renderEntries();renderEvents();renderAudience();renderSetup(false)}
+function render(){renderYearSelects();renderOverview();renderEntries();renderEvents();renderAudience();renderLinks();renderSetup(false)}
 function renderYearSelects(){const ys=yearsWithData(agg());
   for(const id of ["yearSel","fYear"]){const el=$(id);const keep=id==="yearSel"?S.year:(el.value||S.year);el.innerHTML=ys.map(y=>`<option value="${y}">${y}</option>`).join("")+(id==="fYear"?`<option value="all">All years</option>`:"");el.value=String(keep);if(!el.value)el.value=String(ys[0])}}
 function tile(lab,val,sub,meter){return `<div class="tile"><div class="lab">${esc(lab)}</div><div class="val">${esc(val)}</div>${meter!=null?`<div class="meter" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,meter)).toFixed(1)}%"></i></div>`:""}<div class="sub">${esc(sub)}</div></div>`}
@@ -54,17 +66,22 @@ function renderOverview(){
   const get=ym=>M[ym]||{inc:{},exp:{},incT:0,expT:0,stable:0};
   // tiles
   const thisM=get(now);
-  const last3=[1,2,3].map(k=>get(addM(now,-k)));
+  // The average skips last month: affiliate programs report it only at the end of this month.
+  // In June it averages February, March and April.
+  const last3=[2,3,4].map(k=>get(addM(now,-k)));
   const avg3=last3.reduce((s,m)=>s+m.incT,0)/3, st3=last3.reduce((s,m)=>s+m.stable,0)/3;
+  const mLab=ym=>MONTHS[+ym.slice(5,7)-1];
+  const avgRange=`${mLab(addM(now,-4))}–${mLab(addM(now,-2))}`;
   const yInc=months.reduce((s,m)=>s+get(m).incT,0),yExp=months.reduce((s,m)=>s+get(m).expT,0);
   const prevYInc=months.reduce((s,m)=>s+get((Y-1)+m.slice(4)).incT,0);
   const best=Object.entries(M).filter(([k])=>k.startsWith(Y+"-")).sort((a,b)=>b[1].incT-a[1].incT)[0];
   $("tiles").innerHTML=
     tile("This month so far",fmt(thisM.incT),`${Math.round(thisM.incT/set.goalMin*100)}% of the ${fmt(set.goalMin)} minimum`,thisM.incT/set.goalMin*100)+
-    tile("Last 3 months, average",fmt(avg3),`${avg3>=set.goalMin?"Above":"Below"} the minimum · ${fmt(set.goalTarget)} is the target`,avg3/set.goalTarget*100)+
-    tile("Steady income share",avg3>0?Math.round(st3/avg3*100)+"%":"–",`Steady: ${fmt(st3)} a month over the last 3 months`,avg3>0?st3/avg3*100:0)+
+    tile("3-month average",fmt(avg3),`${avgRange}, skipping ${mLab(addM(now,-1))} · ${avg3>=set.goalMin?"above":"below"} the minimum`,avg3/set.goalTarget*100)+
+    tile("Steady income share",avg3>0?Math.round(st3/avg3*100)+"%":"–",`Steady: ${fmt(st3)} a month, ${avgRange}`,avg3>0?st3/avg3*100:0)+
     tile(Y+" income",fmt(yInc),prevYInc>0?`${yInc>=prevYInc?"+":""}${Math.round((yInc-prevYInc)/prevYInc*100)}% against ${Y-1}`:(best?`Best month: ${MONTHS[+best[0].slice(5)-1]} ${fmt(best[1].incT)}`:"No income logged yet"))+
     tile(Y+" result",fmt(yInc-yExp),`Expenses ${fmt(yExp)}`);
+  renderReminders();
   $("monthlyTitle").textContent=`Monthly income in ${Y}, by source`;
   $("monthTableTitle").textContent=`${Y} month by month`;
   drawMonthly(months,get);
@@ -126,7 +143,7 @@ function drawExpenses(months,get){
   const tot={};months.forEach(m=>{const d=get(m);for(const k in d.exp)tot[k]=(tot[k]||0)+d.exp[k]});
   const items=Object.keys(tot).map(k=>({name:k,v:tot[k]})).sort((a,b)=>b.v-a.v);
   const sum=items.reduce((s,i)=>s+i.v,0);
-  $("expChart").innerHTML=hbars(items,Math.max(0,...items.map(i=>i.v)),()=> "var(--bad)",it=>`${fmtShort(it.v)} · ${sum>0?Math.round(it.v/sum*100):0}%`).replace(/fill="var\(--bad\)"/g,'fill="var(--bad)" fill-opacity=".6"');
+  $("expChart").innerHTML=hbars(items,Math.max(0,...items.map(i=>i.v)),n=>colorFor(n,"expense"),it=>`${fmtShort(it.v)} · ${sum>0?Math.round(it.v/sum*100):0}%`).replace(/fill="var\(--bad\)"/g,'fill="var(--bad)" fill-opacity=".6"');
 }
 function drawYoY(M){
   const ys=yearsWithData(M).slice(0,4);const W=380,H=220,L=44,R=10,T=12,B=26,pw=W-L-R,ph=H-T-B;
@@ -159,44 +176,111 @@ function drawPatreon(){
 
 /* ---------- entries ---------- */
 function renderEntryCats(){
-  const cats=S.etype==="income"?sourceList().map(s=>s.name):(S.settings.expenseCats||[]);
-  const keep=$("eCat").value;
-  $("eCat").innerHTML=cats.map(c=>`<option>${esc(c)}</option>`).join("");if(cats.includes(keep))$("eCat").value=keep;
-  $("eCatLab").textContent=S.etype==="income"?"Source":"Category";
-  document.querySelectorAll(".incOnly").forEach(el=>el.hidden=S.etype!=="income");
-  $("tIncome").setAttribute("aria-pressed",S.etype==="income");$("tExpense").setAttribute("aria-pressed",S.etype==="expense");
+  const kind=S.etype,labs=labelsOf(kind);
+  const sel=$("eCat"),keep=sel.value;
+  sel.innerHTML=labs.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("");
+  if(labs.some(l=>l.id===keep))sel.value=keep;
+  $("eCatLab").textContent=kind==="income"?"Source":"Category";
+  $("eAmountLab").textContent=kind==="income"?"Final amount (what you got)":"Amount";
+  document.querySelectorAll(".incOnly").forEach(el=>el.hidden=kind!=="income");
+  $("tIncome").setAttribute("aria-pressed",kind==="income");$("tExpense").setAttribute("aria-pressed",kind==="expense");
   // quick chips: most used recently
-  const counts={};S.entries.filter(e=>e.type===S.etype).slice(-60).forEach(e=>counts[e.cat]=(counts[e.cat]||0)+1);
-  const top=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,5);
-  $("quickCats").innerHTML=top.map(c=>`<button type="button" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
-  const fc=$("fCat"),fk=fc.value;const all=[...new Set([...sourceList().map(s=>s.name),...(S.settings.expenseCats||[]),...S.entries.map(e=>e.cat)])];
+  const counts={};S.entries.filter(e=>e.type===kind&&e.src).slice(-60).forEach(e=>counts[e.src]=(counts[e.src]||0)+1);
+  const top=labs.filter(l=>counts[l.id]).sort((a,b)=>counts[b.id]-counts[a.id]).slice(0,5);
+  $("quickCats").innerHTML=top.map(l=>`<button type="button" data-cat="${esc(l.id)}">${esc(l.name)}</button>`).join("");
+  const fc=$("fCat"),fk=fc.value;const all=[...new Set([...sourceList().map(s=>s.name),...expenseCats(),...S.entries.map(e=>e.cat)])];
   fc.innerHTML=`<option value="">All sources and categories</option>`+all.map(c=>`<option>${esc(c)}</option>`).join("");fc.value=fk;
+  catLink();
 }
+/* The favourite link tied to the chosen source, next to the Source field. */
+function catLink(){const l=S.etype==="income"?linkFor($("eCat").value):null;const a=$("eCatLink");a.hidden=!l;if(l){a.href=l.url;a.textContent="Open "+(l.name||"page")+" ↗"}}
+function feeParts(e){ // in the entry's currency
+  if(e.original==null)return null;
+  const fees=(+e.platformFee||0)+(+e.paymentFee||0);
+  return {orig:+e.original,pf:+e.platformFee||0,pay:+e.paymentFee||0,adj:+e.adjustment||0,fees};
+}
+function money(v,cur){return (v<0?"−":"")+Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+cur}
+function entryDetail(e){
+  const f=feeParts(e),cur=e.currency||"USD",out=[];
+  if(f){out.push(`<span>Original <b>${money(f.orig,cur)}</b></span>`,`<span>Platform fee <b>${money(-f.pf,cur)}</b></span>`,`<span>Payment fee <b>${money(-f.pay,cur)}</b></span>`,`<span>Adjustment <b>${(f.adj>0?"+":"")+money(f.adj,cur)}</b></span>`,`<span>Final <b>${money(+e.amount,cur)}</b></span>`);
+    if(f.orig)out.push(`<span>Fees <b>${(f.fees/f.orig*100).toFixed(1)}%</b> of the original</span>`)}
+  else out.push(`<span>Amount <b>${money(+e.amount,cur)}</b></span>`,`<span class="note">No fee details. Edit the entry to add them.</span>`);
+  if(cur!=="USD")out.push(`<span>Rate <b>${esc(e.rate)}</b> ${esc(cur)} per 1 USD = <b>${fmt(+e.usd,{cents:true})}</b></span>`);
+  if(!e.src)out.push(`<span class="note">“${esc(e.cat)}” is not in your list of ${e.type==="income"?"sources":"categories"} (Setup).</span>`);
+  return `<div class="detail">${out.join("")}</div>`}
 function renderEntries(){
   renderEntryCats();
   const fy=$("fYear").value,ft=$("fType").value,fc=$("fCat").value;
   const list=S.entries.filter(e=>(fy==="all"||String(e.date).startsWith(fy))&&(!ft||e.type===ft)&&(!fc||e.cat===fc)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  renderFees(S.entries.filter(e=>e.type==="income"&&(fy==="all"||String(e.date).startsWith(fy))&&(!fc||e.cat===fc)),fy);
   if(!S.entries.length){$("entryTable").innerHTML=`<tbody><tr><td><div class="empty">No entries yet. Add your first one under Add, or import a CSV under Setup.</div></td></tr></tbody>`;$("entrySum").textContent="";return}
   let inc=0,exp=0;
   const rows=list.map(e=>{if(e.type==="income")inc+=+e.usd||0;else exp+=+e.usd||0;
     const per=e.type==="income"&&(+e.months||1)>1?`${esc(e.period)} +${(+e.months)-1} mo`:(e.type==="income"&&e.period&&e.period!==ymOf(e.date)?esc(e.period):"");
     const orig=e.currency&&e.currency!=="USD"?`${(+e.amount).toLocaleString("en-US",{maximumFractionDigits:2})} ${esc(e.currency)}`:"";
-    return `<tr data-id="${esc(e.id)}"><td>${esc(e.date)}</td><td><span class="pill ${e.type==="income"?"inc":""}">${e.type==="income"?"Income":"Expense"}</span></td><td>${esc(e.cat)}</td><td class="n ${e.type==="income"?"pos":"neg"}">${e.type==="income"?"":"−"}${fmt(+e.usd||0,{cents:true})}</td><td class="n">${orig}</td><td>${per}</td><td class="wrap">${esc(e.note)}</td><td><button class="btn sm" data-act="edit">Edit</button> <button class="btn sm danger" data-act="del">Delete</button></td></tr>`}).join("");
+    const signed=e.type==="income"?(+e.usd||0):-(+e.usd||0);
+    const open=S.openId===e.id;
+    return `<tr data-id="${esc(e.id)}" class="erow${open?" open":""}" title="Show details"><td>${esc(e.date)}</td><td><span class="pill ${e.type==="income"?"inc":""}">${e.type==="income"?"Income":"Expense"}</span></td><td><span class="sw" style="background:${colorFor(e.cat,e.type)}"></span>${e.src?esc(e.cat):`<i title="Not in your list">${esc(e.cat)}</i>`}</td><td class="n ${signed>=0?"pos":"neg"}">${fmt(signed,{cents:true})}${e.original!=null?' <small class="feemark" title="Has fee details">ƒ</small>':""}</td><td class="n">${orig}</td><td>${per}</td><td class="wrap">${esc(e.note)}</td><td><button class="btn sm" data-act="edit">Edit</button> <button class="btn sm danger" data-act="del">Delete</button></td></tr>`+
+      (open?`<tr class="drow"><td colspan="8">${entryDetail(e)}</td></tr>`:"")}).join("");
   $("entryTable").innerHTML=`<thead><tr><th>Date</th><th>Type</th><th>Source or category</th><th class="n">Amount</th><th class="n">Original</th><th>Covers</th><th>Note</th><th></th></tr></thead><tbody>${rows||`<tr><td colspan="8" class="note">No entries match these filters.</td></tr>`}</tbody>`;
-  $("entrySum").textContent=`${list.length} entries · income ${fmt(inc)} · expenses ${fmt(exp)} · result ${fmt(inc-exp)}`;
+  $("entrySum").textContent=`${list.length} entries · income ${fmt(inc)} · expenses ${fmt(exp)} · result ${fmt(inc-exp)} · tap a row for its details`;
 }
+/* Fees per source, from the income entries that have fee details. Converted with each entry's own rate. */
+function renderFees(list,fy){
+  const by={};
+  for(const e of list){const f=feeParts(e);if(!f)continue;const r=+e.rate||1;const b=by[e.cat]||(by[e.cat]={n:0,orig:0,pf:0,pay:0,adj:0,fin:0});
+    b.n++;b.orig+=f.orig/r;b.pf+=f.pf/r;b.pay+=f.pay/r;b.adj+=f.adj/r;b.fin+=(+e.amount)/r}
+  const names=Object.keys(by).sort((a,b)=>(by[b].pf+by[b].pay)-(by[a].pf+by[a].pay));
+  $("feeTitle").textContent=`Fees by source${fy&&fy!=="all"?", "+fy:""}`;
+  if(!names.length){$("feeTable").innerHTML=`<tbody><tr><td><div class="empty">No fee details yet. Open “Fees and original amount” when you add income.</div></td></tr></tbody>`;return}
+  const T={n:0,orig:0,pf:0,pay:0,adj:0,fin:0};
+  const row=(n,b)=>`<td class="n">${b.n}</td><td class="n">${fmt(b.orig,{cents:true})}</td><td class="n">${fmt(-b.pf,{cents:true})}</td><td class="n">${fmt(-b.pay,{cents:true})}</td><td class="n">${fmt(b.adj,{cents:true})}</td><td class="n">${fmt(b.fin,{cents:true})}</td><td class="n">${b.orig?((b.pf+b.pay)/b.orig*100).toFixed(1)+"%":"–"}</td>`;
+  const body=names.map(n=>{const b=by[n];for(const k in T)T[k]+=b[k];return `<tr><td><span class="sw" style="background:${colorFor(n)}"></span>${esc(n)}</td>${row(n,b)}</tr>`}).join("");
+  $("feeTable").innerHTML=`<thead><tr><th>Source</th><th class="n">Payouts</th><th class="n">Original</th><th class="n">Platform fees</th><th class="n">Payment fees</th><th class="n">Adjustments</th><th class="n">Final</th><th class="n">Fees</th></tr></thead><tbody>${body}</tbody>${names.length>1?`<tfoot><tr><th>Total</th>${row("",T)}</tr></tfoot>`:""}`;
+}
+/* Fee fields: type the original amount and the final one is worked out, or type the final one and the
+   original is worked out. final = original − platform fee − payment fee + adjustment. */
+function feeRecalc(){
+  const o=numOrNull($("eOrig").value),f=numOrNull($("eAmount").value);
+  const pf=num($("ePlat").value),pay=num($("ePay").value),adj=num($("eAdj").value);
+  const anyFee=["ePlat","ePay","eAdj"].some(id=>$(id).value.trim()!=="");
+  $("eOrig").classList.remove("calc");$("eAmount").classList.remove("calc");
+  if(S.basis==="original"){if(o==null){$("feeMsg").textContent="Type the original amount or the final amount.";return}
+    $("eAmount").value=r2(o-pf-pay+adj);$("eAmount").classList.add("calc");$("feeMsg").textContent="Final amount worked out from the original."}
+  else{if(f!=null&&anyFee){$("eOrig").value=r2(f+pf+pay-adj);$("eOrig").classList.add("calc");$("feeMsg").textContent="Original amount worked out from the final amount."}
+    else if(!anyFee&&$("eOrig").dataset.auto==="1"){$("eOrig").value=""}
+    else $("feeMsg").textContent="Final = original − platform fee − payment fee + adjustment."}
+  $("eOrig").dataset.auto=S.basis==="final"&&anyFee?"1":"0";
+  const sum=$("feeSum");const fees=pf+pay;const oo=numOrNull($("eOrig").value);
+  sum.textContent=oo!=null&&(fees||adj)?` · fees ${fees.toFixed(2)}${oo?` (${(fees/oo*100).toFixed(1)}%)`:""}`:"";
+}
+["eOrig","eAmount"].forEach(id=>$(id).addEventListener("input",()=>{S.basis=id==="eOrig"?"original":"final";feeRecalc()}));
+["ePlat","ePay","eAdj"].forEach(id=>$(id).addEventListener("input",feeRecalc));
+function clearFees(){["eOrig","ePlat","ePay","eAdj"].forEach(id=>{$(id).value="";$(id).classList.remove("calc")});$("eAmount").classList.remove("calc");$("eOrig").dataset.auto="0";S.basis="final";$("feeSum").textContent="";$("feeMsg").textContent="Final = original − platform fee − payment fee + adjustment.";$("eFees").open=false}
 function resetForm(){S.editId=null;$("eAmount").value="";$("eNote").value="";$("eMonths").value="1";$("eDate").value=today();$("ePeriod").value=curYM();$("eCancel").hidden=true;$("eSave").textContent="Save entry";$("addTitle").textContent="Add income or expense";
+  clearFees();$("eCat").querySelectorAll("option[data-gone]").forEach(o=>o.remove());
   const last=lsGet("rh3d.cur");if(last)$("eCur").value=last;S.rateTyped=false;$("eRate").value="";if(S.ready)fillRate();else $("eRateWrap").hidden=$("eCur").value==="USD"}
 function startEdit(id){const e=S.entries.find(x=>x.id===id);if(!e)return;S.editId=id;S.etype=e.type;renderEntryCats();
-  $("eDate").value=e.date;$("eAmount").value=e.amount;$("eCur").value=e.currency||"USD";$("eCat").value=e.cat;$("ePeriod").value=e.period||ymOf(e.date);$("eMonths").value=e.months||1;$("eNote").value=e.note||"";$("eRateWrap").hidden=$("eCur").value==="USD";$("eRateLab").textContent=$("eCur").value+" per 1 USD";$("eRate").value=e.rate||"";S.rateTyped=true;$("eRateSrc").textContent="Rate saved with this entry";
+  $("eDate").value=e.date;$("eAmount").value=e.amount;$("eCur").value=e.currency||"USD";
+  if(e.src&&labelsOf(e.type).some(l=>l.id===e.src))$("eCat").value=e.src;
+  else{const o=document.createElement("option");o.value="";o.dataset.gone="1";o.textContent=e.cat+" (not in list)";o.dataset.name=e.cat;$("eCat").prepend(o);$("eCat").value=""}
+  catLink();
+  $("ePeriod").value=e.period||ymOf(e.date);$("eMonths").value=e.months||1;$("eNote").value=e.note||"";$("eRateWrap").hidden=$("eCur").value==="USD";$("eRateLab").textContent=$("eCur").value+" per 1 USD";$("eRate").value=e.rate||"";S.rateTyped=true;$("eRateSrc").textContent="Rate saved with this entry";
+  clearFees();const f=feeParts(e);if(f){$("eOrig").value=f.orig;$("ePlat").value=f.pf||"";$("ePay").value=f.pay||"";$("eAdj").value=f.adj||"";$("eFees").open=true;S.basis="original";feeRecalc()}
   $("eCancel").hidden=false;$("eSave").textContent="Save changes";$("addTitle").textContent="Edit entry";location.hash="#add"}
 async function saveEntry(ev){ev.preventDefault();
-  const amount=num($("eAmount").value),date=$("eDate").value,cur=$("eCur").value;
-  if(!date||!(amount>0)){toast("Add a date and an amount above zero.");return}
+  const date=$("eDate").value,cur=$("eCur").value,income=S.etype==="income";
+  const orig=income?numOrNull($("eOrig").value):null;
+  let amount=numOrNull($("eAmount").value);
+  if(orig!=null&&S.basis==="original")amount=r2(orig-num($("ePlat").value)-num($("ePay").value)+num($("eAdj").value));
+  if(!date||amount==null||(amount===0&&orig==null)){toast("Add a date and an amount. It can be negative, for a refund or an adjustment.");return}
   const editing=S.editId?S.entries.find(x=>x.id===S.editId):null;
   const rate=cur==="USD"?1:(num($("eRate").value)||(editing&&editing.currency===cur&&editing.rate)||S.settings.rates[cur]||1);
-  const doc={type:S.etype,date,amount,currency:cur,rate,usd:Math.round(amount/rate*100)/100,cat:$("eCat").value,note:$("eNote").value.trim(),updatedAt:Date.now()};
-  if(S.etype==="income"){doc.period=$("ePeriod").value||ymOf(date);doc.months=Math.max(1,Math.min(24,parseInt($("eMonths").value)||1))}
+  const opt=$("eCat").selectedOptions[0];
+  if(!opt){toast(`Add ${income?"an income source":"an expense category"} under Setup first.`);return}
+  const doc={type:S.etype,date,amount,currency:cur,rate,usd:r2(amount/rate),src:opt.value,cat:opt.dataset.name||opt.textContent,note:$("eNote").value.trim(),updatedAt:Date.now()};
+  if(income){doc.period=$("ePeriod").value||ymOf(date);doc.months=Math.max(1,Math.min(24,parseInt($("eMonths").value)||1));
+    if(orig!=null){doc.original=orig;doc.platformFee=num($("ePlat").value);doc.paymentFee=num($("ePay").value);doc.adjustment=num($("eAdj").value)}}
   lsSet("rh3d.cur",cur);
   if(!S.ready){toast("Still loading your Sheet. Try again in a moment.");return}
   $("eSave").disabled=true;
@@ -275,14 +359,105 @@ async function saveAud(ev){ev.preventDefault();const m=$("aMonth").value;if(!m){
   try{await api("saveAudience",{month:m,patPaid:v("aPatPaid"),patFree:v("aPatFree"),yt:v("aYT"),ig:v("aIG"),dc:v("aDC")});toast("Snapshot saved for "+m);await reload()}catch(e){toast(errMsg(e))}}
 
 /* ---------- setup ---------- */
-function renderSetup(force){const s=S.settings;const f=$("setForm");if(!force&&f.contains(document.activeElement))return;
+function renderSetup(force){const s=S.settings;const f=$("setForm");if(!force&&f.contains(document.activeElement)){renderLabels("income");renderLabels("expense");return}
   $("sMin").value=s.goalMin;$("sTarget").value=s.goalTarget;$("sCZK").value=s.rates.CZK;$("sEUR").value=s.rates.EUR;
-  $("sCal").value=s.calendarName||"RH3D Work";$("sStart").value=s.workStart||"08:00";$("sEnd").value=s.workEnd||"16:30";$("sSources").value=sourceList().map(x=>x.name+(x.stable?"":" | spike")).join("\n");$("sExp").value=(s.expenseCats||[]).join("\n")}
+  $("sCal").value=s.calendarName||"RH3D Work";$("sStart").value=s.workStart||"08:00";$("sEnd").value=s.workEnd||"16:30";
+  renderLabels("income");renderLabels("expense")}
 async function saveSetup(ev){ev.preventDefault();
-  const sources=$("sSources").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const [n,f]=l.split("|").map(x=>x.trim());return {name:n,stable:!/spike/i.test(f||"")}});
-  const ns={goalMin:num($("sMin").value)||3000,goalTarget:num($("sTarget").value)||4000,rates:{USD:1,CZK:num($("sCZK").value)||DEFAULTS.rates.CZK,EUR:num($("sEUR").value)||DEFAULTS.rates.EUR},sources:sources.length?sources:DEFAULTS.sources,expenseCats:$("sExp").value.split("\n").map(l=>l.trim()).filter(Boolean),calendarName:$("sCal").value.trim()||"RH3D Work",workStart:$("sStart").value||"08:00",workEnd:$("sEnd").value||"16:30"};
+  const ns={goalMin:num($("sMin").value)||3000,goalTarget:num($("sTarget").value)||4000,rates:{USD:1,CZK:num($("sCZK").value)||DEFAULTS.rates.CZK,EUR:num($("sEUR").value)||DEFAULTS.rates.EUR},calendarName:$("sCal").value.trim()||"RH3D Work",workStart:$("sStart").value||"08:00",workEnd:$("sEnd").value||"16:30"};
   if(!S.ready){toast("Still loading your Sheet. Try again in a moment.");return}
   try{await api("saveSettings",ns);toast("Setup saved");await reload()}catch(e){toast(errMsg(e))}}
+
+/* ---------- reminders: regular income missing for last month ---------- */
+// A source set to remind (Setup) is checked for the month 1 or 2 months back. It counts as logged when an
+// income entry from that source was paid in that month or covers it. New sources with no entries before
+// that month are left alone. "Nothing this month" hides one on this device.
+function covers(e,ym){if(ymOf(e.date)===ym)return true;const n=Math.max(1,+e.months||1),p=e.period||ymOf(e.date);for(let k=0;k<n;k++)if(addM(p,k)===ym)return true;return false}
+function skipped(){try{return JSON.parse(lsGet("rh3d.remindSkip")||"[]")}catch(e){return []}}
+function missingRegular(){
+  const now=curYM(),skip=skipped(),out=[];
+  for(const l of labelsOf("income")){if(!(l.remind>0))continue;const ym=addM(now,-l.remind);
+    const mine=S.entries.filter(e=>e.type==="income"&&e.src===l.id);
+    if(!mine.some(e=>ymOf(e.date)<ym||(e.period||"9999")<ym))continue;
+    if(mine.some(e=>covers(e,ym))||skip.includes(l.id+"|"+ym))continue;
+    out.push({l,ym})}
+  return out}
+function renderReminders(){const box=$("remindBox");if(!S.ready){box.hidden=true;return}
+  const miss=missingRegular();box.hidden=!miss.length;if(!miss.length)return;
+  const mName=ym=>MONTHS[+ym.slice(5,7)-1]+" "+ym.slice(0,4);
+  box.innerHTML=`<b>Not logged yet</b>`+miss.map(({l,ym})=>{const k=linkFor(l.id);
+    return `<div class="rem"><span class="sw" style="background:${colorFor(l.name)}"></span><span class="spacer">${esc(l.name)} for ${esc(mName(ym))}</span>${k?`<a class="btn sm" href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`:""}<button type="button" class="btn sm primary" data-radd="${esc(l.id)}" data-ym="${esc(ym)}">Add</button><button type="button" class="btn sm" data-rskip="${esc(l.id)}|${esc(ym)}" title="Hide this one: nothing came in that month">Nothing this month</button></div>`}).join("")}
+$("remindBox").onclick=e=>{const a=e.target.closest("[data-radd]"),s=e.target.closest("[data-rskip]");
+  if(s){const k=skipped();k.push(s.dataset.rskip);lsSet("rh3d.remindSkip",JSON.stringify(k.slice(-100)));renderReminders()}
+  if(a){resetForm();S.etype="income";renderEntryCats();$("eCat").value=a.dataset.radd;catLink();$("ePeriod").value=a.dataset.ym;location.hash="#add";setTimeout(()=>$("eAmount").focus(),50)}};
+
+/* ---------- favourite links ---------- */
+function hostOf(u){try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return u}}
+function linkTile(k){const l=(S.labels||[]).find(x=>x.id===k.source);const c=l?colorFor(l.name):"var(--accent)";const name=k.name||hostOf(k.url);
+  return `<a class="lnk" href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"><i style="background:${c}">${esc(name.slice(0,1).toUpperCase())}</i><span><b>${esc(name)}</b><small>${esc(hostOf(k.url))}</small></span></a>`}
+function renderLinks(){
+  const L=S.links||[];
+  $("linkGrid").innerHTML=L.length?L.map(linkTile).join(""):`<div class="empty">No links yet. Press Edit links to add your Patreon, PayPal, Ko-fi or affiliate dashboards.</div>`;
+  $("addLinks").innerHTML=L.length?`<span class="note">Check:</span>`+L.map(k=>`<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.name||hostOf(k.url))} ↗</a>`).join(""):"";
+  $("addLinks").hidden=!L.length;
+  if(!S.linkEdit)$("linkEditor").hidden=true}
+function linkRow(k){return `<div class="lrow" data-id="${esc(k.id||"")}"><input class="kname" placeholder="Name, e.g. Patreon" value="${esc(k.name||"")}" aria-label="Name" maxlength="40"><input class="kurl" type="url" placeholder="https://…" value="${esc(k.url||"")}" aria-label="Address"><select class="ksrc" aria-label="Income source"><option value="">No source</option>${labelsOf("income").map(l=>`<option value="${esc(l.id)}" ${l.id===k.source?"selected":""}>${esc(l.name)}</option>`).join("")}</select>${moveBtns()}</div>`}
+function moveBtns(){return `<span class="mv"><button type="button" class="btn sm" data-act="up" aria-label="Move up" title="Move up">↑</button><button type="button" class="btn sm" data-act="down" aria-label="Move down" title="Move down">↓</button><button type="button" class="btn sm danger" data-act="del" aria-label="Remove" title="Remove">×</button></span>`}
+function moveRow(e){const b=e.target.closest("button[data-act]");if(!b)return false;const row=b.closest(".lrow");if(!row)return false;
+  if(b.dataset.act==="up"&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
+  if(b.dataset.act==="down"&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
+  if(b.dataset.act==="del"){if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Remove?";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="×"}},3000);return true}row.remove()}
+  return true}
+$("linkEditBtn").onclick=()=>{S.linkEdit=true;$("linkRows").innerHTML=(S.links||[]).map(linkRow).join("");if(!(S.links||[]).length)$("linkRows").innerHTML=linkRow({});$("linkEditor").hidden=false;$("linkEditBtn").hidden=true};
+$("linkAdd").onclick=()=>{$("linkRows").insertAdjacentHTML("beforeend",linkRow({}));$("linkRows").lastElementChild.querySelector("input").focus()};
+$("linkRows").onclick=e=>{moveRow(e)};
+$("linkCancel").onclick=()=>{S.linkEdit=false;$("linkEditor").hidden=true;$("linkEditBtn").hidden=false};
+$("linkSave").onclick=async()=>{
+  const list=[...$("linkRows").querySelectorAll(".lrow")].map(r=>({id:r.dataset.id,name:r.querySelector(".kname").value.trim(),url:r.querySelector(".kurl").value.trim(),source:r.querySelector(".ksrc").value})).filter(k=>k.url||k.name);
+  for(const k of list){if(k.url&&!/^https?:\/\//i.test(k.url))k.url="https://"+k.url;if(!/^https?:\/\/\S+$/i.test(k.url)){toast(`“${k.name||k.url}” needs a web address.`);return}}
+  if(!S.ready){toast("Still loading your Sheet. Try again in a moment.");return}
+  $("linkSave").disabled=true;
+  try{await api("saveLinks",list);toast("Links saved");S.linkEdit=false;$("linkEditBtn").hidden=false;await reload()}catch(e){toast(errMsg(e))}finally{$("linkSave").disabled=false}};
+
+/* ---------- sources and categories (Setup) ---------- */
+const PAL=["c1","c2","c3","c4","c5","c6","c7","c8","c9","c10","c11","c12"];
+function labRow(l,kind){const c=colorCss(l.color)||(kind==="expense"?"var(--bad)":"var(--c8)");const n=S.entries.filter(e=>e.src&&e.src===l.id).length;
+  return `<div class="lrow" data-id="${esc(l.id||"")}" data-color="${esc(l.color||"")}"><button type="button" class="swatch" data-act="color" style="background:${c}" aria-label="Colour" title="Colour"></button><input class="lname" value="${esc(l.name||"")}" aria-label="Name" maxlength="60" placeholder="${kind==="income"?"Source name":"Category name"}">`+
+    (kind==="income"?`<label class="chk" title="Steady income, as opposed to one-off spikes like sponsors or launches"><input type="checkbox" class="lsteady" ${l.steady?"checked":""}> Steady</label><select class="lremind" aria-label="Reminder"><option value="0">No reminder</option><option value="1" ${l.remind==1?"selected":""}>Remind: last month</option><option value="2" ${l.remind==2?"selected":""}>Remind: month before last</option></select>`:"")+
+    `<span class="note lcount">${l.id?n+" "+(n===1?"entry":"entries"):"new"}</span>${moveBtns()}<div class="palette" hidden>${kind==="expense"?`<button type="button" data-c="" style="background:var(--bad)" title="Default"></button>`:""}${PAL.map(p=>`<button type="button" data-c="${p}" style="background:var(--${p})" title="${p}"></button>`).join("")}<label class="note">Own colour <input type="color" class="lcustom" value="${/^#/.test(l.color||"")?esc(l.color):"#00788a"}"></label></div></div>`}
+function renderLabels(kind,force){
+  if(S.labDirty[kind]&&!force)return;
+  const box=$(kind==="income"?"srcRows":"catRows");box.innerHTML=labelsOf(kind).map(l=>labRow(l,kind)).join("");
+  // names used on entries that are not in the list (removed, or typed in the Sheet)
+  const gone={};S.entries.filter(e=>e.type===kind&&!e.src).forEach(e=>gone[e.cat]=(gone[e.cat]||0)+1);
+  const names=Object.keys(gone);const g=$(kind==="income"?"srcGone":"catGone");
+  g.hidden=!names.length;g.innerHTML=names.length?`Not in the list but used on entries: `+names.map(n=>`<button type="button" class="chipb" data-name="${esc(n)}" title="Add it back to the list; its entries link to it again">${esc(n)} (${gone[n]}) +</button>`).join(" "):"";
+  S.labDirty[kind]=false}
+function labEditor(kind){const rows=$(kind==="income"?"srcRows":"catRows"),gone=$(kind==="income"?"srcGone":"catGone");
+  rows.addEventListener("input",()=>S.labDirty[kind]=true);rows.addEventListener("change",()=>S.labDirty[kind]=true);
+  rows.addEventListener("click",e=>{
+    const row=e.target.closest(".lrow");if(!row)return;
+    if(e.target.closest("[data-act=color]")){const p=row.querySelector(".palette");p.hidden=!p.hidden;return}
+    const sw=e.target.closest(".palette button[data-c]");
+    if(sw){row.dataset.color=sw.dataset.c;row.querySelector(".swatch").style.background=colorCss(sw.dataset.c)||"var(--bad)";row.querySelector(".palette").hidden=true;S.labDirty[kind]=true;return}
+    if(moveRow(e))S.labDirty[kind]=true});
+  rows.addEventListener("input",e=>{if(e.target.matches(".lcustom")){const row=e.target.closest(".lrow");row.dataset.color=e.target.value;row.querySelector(".swatch").style.background=e.target.value}});
+  const add=name=>{const used=[...rows.querySelectorAll(".lrow")].map(r=>r.dataset.color);
+    rows.insertAdjacentHTML("beforeend",labRow({name:name||"",color:kind==="income"?(PAL.find(p=>!used.includes(p))||"c8"):"",steady:true,remind:0},kind));S.labDirty[kind]=true;
+    if(!name)rows.lastElementChild.querySelector(".lname").focus()};
+  $(kind==="income"?"srcAdd":"catAdd").onclick=()=>add("");
+  gone.onclick=e=>{const b=e.target.closest("[data-name]");if(b){add(b.dataset.name);b.remove()}};
+  $(kind==="income"?"srcSave":"catSave").onclick=async ev=>{
+    const list=[...rows.querySelectorAll(".lrow")].map(r=>({id:r.dataset.id,name:r.querySelector(".lname").value.trim(),color:r.dataset.color,
+      steady:!!(r.querySelector(".lsteady")||{}).checked,remind:+((r.querySelector(".lremind")||{}).value||0)}));
+    if(list.some(l=>!l.name)){toast("Give every row a name, or remove it.");return}
+    const low=list.map(l=>l.name.toLowerCase());if(low.some((n,i)=>low.indexOf(n)!==i)){toast("Two rows have the same name.");return}
+    if(!S.ready){toast("Still loading your Sheet. Try again in a moment.");return}
+    const b=ev.target;b.disabled=true;
+    try{const r=await api("saveLabels",kind,list);S.labDirty[kind]=false;toast(r&&r.entriesUpdated?`Saved. ${r.entriesUpdated} entries updated.`:"Saved");await reload()}catch(e){toast(errMsg(e))}finally{b.disabled=false}};
+  $(kind==="income"?"srcUndo":"catUndo").onclick=()=>renderLabels(kind,true);
+}
+labEditor("income");labEditor("expense");
 
 /* ---------- CSV ---------- */
 function csvCell(v){v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
@@ -299,14 +474,16 @@ async function importCSV(){const f=$("impFile").files[0];if(!f){$("impMsg").text
   const list=[];let bad=0;
   for(const r of rows.slice(1)){const g=n=>ix(n)>=0?(r[ix(n)]||"").trim():"";
     const date=g("date"),amount=num(g("amount")),type=/exp/i.test(g("type"))?"expense":"income",cur=(g("currency")||"USD").toUpperCase();
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!(amount>0)){bad++;continue}
-    list.push({type,date,amount,currency:S.settings.rates[cur]?cur:"USD",cat:g("source")||g("category")||"Other",note:g("note"),period:/^\d{4}-\d{2}$/.test(g("period_start"))?g("period_start"):date.slice(0,7),months:Math.max(1,parseInt(g("months"))||1)})}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!amount){bad++;continue}
+    const d={type,date,amount,currency:S.settings.rates[cur]?cur:"USD",cat:g("source")||g("category")||"Other",note:g("note"),period:/^\d{4}-\d{2}$/.test(g("period_start"))?g("period_start"):date.slice(0,7),months:Math.max(1,parseInt(g("months"))||1)};
+    if(type==="income"&&numOrNull(g("original"))!=null){d.original=num(g("original"));d.platformFee=num(g("platform_fee"));d.paymentFee=num(g("payment_fee"));d.adjustment=num(g("adjustment"))}
+    list.push(d)}
   $("impBtn").disabled=true;
   try{const res=await api("importEntries",list);bad+=res.skipped||0;$("impMsg").textContent=`Imported ${res.imported} entries${bad?`, skipped ${bad} rows with a missing date or amount`:""}.`;await reload()}
   catch(e){$("impMsg").textContent=errMsg(e)}finally{$("impBtn").disabled=false}}
 
 /* ---------- routing & events ---------- */
-const VIEWS=["overview","plan","add","entries","events","audience","setup","help"];
+const VIEWS=["overview","plan","add","entries","links","events","audience","setup","help"];
 function route(){let v=(location.hash||"").slice(1);if(!VIEWS.includes(v))v="overview";
   VIEWS.forEach(x=>$("v-"+x).hidden=x!==v);
   document.querySelectorAll("nav.tabs a").forEach(a=>a.getAttribute("href")==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
@@ -320,7 +497,8 @@ $("yearSel").onchange=e=>{S.year=+e.target.value;renderOverview()};
 ["fYear","fType","fCat"].forEach(id=>$(id).onchange=renderEntries);
 $("tIncome").onclick=()=>{S.etype="income";renderEntryCats()};
 $("tExpense").onclick=()=>{S.etype="expense";renderEntryCats()};
-$("quickCats").onclick=e=>{const b=e.target.closest("button[data-cat]");if(b)$("eCat").value=b.dataset.cat};
+$("quickCats").onclick=e=>{const b=e.target.closest("button[data-cat]");if(b){$("eCat").value=b.dataset.cat;catLink()}};
+$("eCat").onchange=catLink;
 $("eDate").onchange=()=>{if(!S.editId)$("ePeriod").value=ymOf($("eDate").value);S.rateTyped=false;fillRate()};
 $("eCur").onchange=()=>{S.rateTyped=false;fillRate()};
 $("eRate").oninput=()=>{S.rateTyped=true;$("eRateSrc").textContent="Your own rate"};
@@ -329,7 +507,9 @@ async function fillRate(){const cur=$("eCur").value,date=$("eDate").value;$("eRa
   try{const r=await api("getRate",date,cur);if(S.rateTyped||$("eCur").value!==cur||$("eDate").value!==date)return;$("eRate").value=r.rate;$("eRateSrc").textContent=r.source==="cnb"?"ČNB rate for this date. You can change it.":"ČNB rate unavailable, using the Setup rate. You can change it."}
   catch(e){if(!S.rateTyped){$("eRate").value=S.settings.rates[cur]||"";$("eRateSrc").textContent="Using the Setup rate."}}}
 $("entryForm").onsubmit=saveEntry;$("eCancel").onclick=()=>{resetForm();location.hash="#entries"};
-$("entryTable").onclick=async e=>{const b=e.target.closest("button[data-act]");if(!b)return;const id=b.closest("tr").dataset.id;
+$("entryTable").onclick=async e=>{const b=e.target.closest("button[data-act]");
+  if(!b){const tr=e.target.closest("tr.erow");if(tr&&!e.target.closest("a")){S.openId=S.openId===tr.dataset.id?null:tr.dataset.id;renderEntries()}return}
+  const id=b.closest("tr").dataset.id;
   if(b.dataset.act==="edit")startEdit(id);
   if(b.dataset.act==="del"){if(b.dataset.armed){try{await api("deleteItem","Entries",id);toast("Entry deleted");await reload()}catch(x){toast(errMsg(x))}}else{b.dataset.armed="1";b.textContent="Confirm delete";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="Delete"}},3500)}}};
 $("eventForm").onsubmit=saveEvent;

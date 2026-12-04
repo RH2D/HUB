@@ -11,7 +11,7 @@ html{-webkit-text-size-adjust:100%}body{margin:0}img{max-width:100%}
   --bg:#f4f6f5; --panel:#ffffff; --ink:#17201d; --muted:#5d6b66; --line:#dde3e0; --soft:#eaefed;
   --accent:#00788a; --accent-ink:#ffffff; --accent-soft:#d8eef1;
   --good:#1f8a4c; --bad:#c0392b; --warn:#b7791f; --grid:#e3e8e6; --ref:#8a9893;
-  --c1:#00788a; --c2:#e08a1e; --c3:#6b5bd6; --c4:#2f9e5b; --c5:#d4497a; --c6:#4a90c9; --c7:#9a7b4f; --c8:#7d8a86; --c9:#b0b8b5;
+  --c1:#00788a; --c2:#e08a1e; --c3:#6b5bd6; --c4:#2f9e5b; --c5:#d4497a; --c6:#4a90c9; --c7:#9a7b4f; --c8:#7d8a86; --c9:#b0b8b5; --c10:#b8960f; --c11:#2c5d8a; --c12:#a0522d;
   --f-display:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
   --f-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -20,13 +20,13 @@ html{-webkit-text-size-adjust:100%}body{margin:0}img{max-width:100%}
   --bg:#101614; --panel:#18201d; --ink:#e6ece9; --muted:#9aa8a2; --line:#2a3531; --soft:#1f2925;
   --accent:#3fb6c6; --accent-ink:#06191c; --accent-soft:#163a3f;
   --good:#4cc283; --bad:#e8705f; --warn:#e0a84a; --grid:#25302c; --ref:#6f7d78;
-  --c1:#3fb6c6; --c2:#f0a347; --c3:#9a8cf0; --c4:#56c486; --c5:#ec7aa1; --c6:#73b2e6; --c7:#c3a170; --c8:#8d9a96; --c9:#5d6965;
+  --c1:#3fb6c6; --c2:#f0a347; --c3:#9a8cf0; --c4:#56c486; --c5:#ec7aa1; --c6:#73b2e6; --c7:#c3a170; --c8:#8d9a96; --c9:#5d6965; --c10:#e0c040; --c11:#6f9fd8; --c12:#d98a5f;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#101614; --panel:#18201d; --ink:#e6ece9; --muted:#9aa8a2; --line:#2a3531; --soft:#1f2925;
   --accent:#3fb6c6; --accent-ink:#06191c; --accent-soft:#163a3f;
   --good:#4cc283; --bad:#e8705f; --warn:#e0a84a; --grid:#25302c; --ref:#6f7d78;
-  --c1:#3fb6c6; --c2:#f0a347; --c3:#9a8cf0; --c4:#56c486; --c5:#ec7aa1; --c6:#73b2e6; --c7:#c3a170; --c8:#8d9a96; --c9:#5d6965;
+  --c1:#3fb6c6; --c2:#f0a347; --c3:#9a8cf0; --c4:#56c486; --c5:#ec7aa1; --c6:#73b2e6; --c7:#c3a170; --c8:#8d9a96; --c9:#5d6965; --c10:#e0c040; --c11:#6f9fd8; --c12:#d98a5f;
   color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -75,7 +75,8 @@ table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
 td.n,th.n{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
-td.wrap{white-space:normal;min-width:160px}
+td.wrap{white-space:normal;min-width:160px;max-width:none;margin:0;padding:7px 8px}
+.row>select{width:auto}
 .pos{color:var(--good)} .neg{color:var(--bad)}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 table.help td,table.help th{vertical-align:top;white-space:normal}
@@ -103,6 +104,39 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
 .padd{display:flex;gap:8px}
 .empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
 @media (prefers-reduced-motion: no-preference){.meter i{transition:width .4s ease}}
+/* entries: details and fees */
+tr.erow{cursor:pointer} tr.erow:hover td{background:var(--soft)} tr.erow.open td{border-bottom-color:transparent;background:var(--soft)}
+tr.drow td{white-space:normal;background:var(--soft)}
+.detail{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--muted)} .detail b{color:var(--ink);font-family:var(--f-mono);font-weight:600}
+.feemark{color:var(--muted);font-size:10px}
+details.fees{border:1px dashed var(--line);border-radius:8px;padding:8px 12px}
+details.fees summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--muted)}
+details.fees[open] summary{margin-bottom:10px}
+input.calc{border-style:dashed;color:var(--muted)}
+.catlink{font-size:11px;color:var(--accent)}
+/* reminders */
+.remind{display:grid;gap:6px}
+.rem{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* links */
+.linkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+a.lnk{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);text-decoration:none;min-width:0}
+a.lnk:hover{border-color:var(--accent)}
+a.lnk i{flex:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:#fff;font-style:normal;font-family:var(--f-display);font-weight:700}
+a.lnk span{display:grid;min-width:0} a.lnk b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} a.lnk small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.addlinks{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px} .addlinks a{color:var(--accent)}
+/* editable lists (sources, categories, links) */
+.lrows{display:grid;gap:6px}
+.lrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.lrow input.lname,.lrow input.kname{flex:1 1 160px;width:auto}
+.lrow input.kurl{flex:2 1 220px;width:auto} .lrow select{width:auto}
+.lrow .lcount{min-width:64px}
+.lrow .mv{display:inline-flex;gap:4px;margin-left:auto}
+.swatch{width:26px;height:26px;border-radius:6px;border:1px solid var(--line);cursor:pointer;flex:none;padding:0}
+.palette{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.palette button{width:22px;height:22px;border-radius:5px;border:1px solid var(--line);cursor:pointer;padding:0}
+.palette input[type=color]{width:34px;height:24px;padding:0 2px;vertical-align:middle}
+label.chk{display:inline-flex;gap:5px;align-items:center;font-size:12px;color:var(--muted)} label.chk input{width:auto}
+.chipb{font:inherit;font-size:12px;border:1px dashed var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:2px 9px;cursor:pointer}
 .brand .home{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;color:var(--muted);border:1px solid var(--line);align-self:center;text-decoration:none}.brand .bt{white-space:nowrap}a.btn,a.btn:visited{color:var(--ink)}.brand .home:hover{color:var(--accent);border-color:var(--accent)}
 </style>
 <link rel="stylesheet" href="../../shared/hub.css">
@@ -111,7 +145,7 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
 <header class="top"><div class="topin">
   <div class="brand"><a class="home" data-hub-home href="../../" aria-label="All tools" title="All tools"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></a><span class="bt">RH3D Ledger</span> <small id="syncState">loading…</small></div>
   <nav class="tabs" aria-label="Sections">
-    <a href="#overview">Overview</a><a href="#plan">Plan</a><a href="#add">Add</a><a href="#entries">Entries</a><a href="#events">Events</a><a href="#audience">Audience</a><a href="#setup">Setup</a><a href="#help">Help</a>
+    <a href="#overview">Overview</a><a href="#plan">Plan</a><a href="#add">Add</a><a href="#entries">Entries</a><a href="#links">Links</a><a href="#events">Events</a><a href="#audience">Audience</a><a href="#setup">Setup</a><a href="#help">Help</a>
   </nav>
   <div class="seg" role="group" aria-label="Currency shown">
     <button type="button" id="curUSD" aria-pressed="true">USD</button><button type="button" id="curCZK" aria-pressed="false">CZK</button>
@@ -130,6 +164,7 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
         <button type="button" id="modeEarned" aria-pressed="true" title="Vendor payouts covering several months are spread over those months">Month earned</button><button type="button" id="modeCash" aria-pressed="false" title="Counted in the month the money arrived">Month paid</button>
       </div>
     </div>
+    <div class="banner warn remind" id="remindBox" hidden></div>
     <div class="tiles" id="tiles"></div>
     <div class="card">
       <div class="row"><h3 id="monthlyTitle">Monthly income</h3><span class="spacer"></span><span class="note">Triangles mark events. Hover for details.</span></div>
@@ -180,18 +215,29 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
   <!-- ADD -->
   <section class="view" id="v-add" hidden>
     <h2 id="addTitle">Add income or expense</h2>
+    <div class="addlinks" id="addLinks" hidden></div>
     <div class="card">
       <div class="seg" role="group" aria-label="Entry type">
         <button type="button" id="tIncome" aria-pressed="true">Income</button><button type="button" id="tExpense" aria-pressed="false">Expense</button>
       </div>
       <form class="f" id="entryForm" novalidate>
         <label class="fl">Date received or paid<input type="date" id="eDate" required></label>
-        <label class="fl">Amount<input type="number" id="eAmount" step="0.01" min="0" inputmode="decimal" required placeholder="0.00"></label>
+        <label class="fl"><span id="eAmountLab">Amount</span><input type="number" id="eAmount" step="0.01" inputmode="decimal" required placeholder="0.00, or −20 for a refund"></label>
         <label class="fl">Currency<select id="eCur"><option>USD</option><option>CZK</option><option>EUR</option></select></label>
         <label class="fl" id="eRateWrap" hidden><span id="eRateLab">CZK per 1 USD</span><input type="number" id="eRate" step="0.0001" min="0" inputmode="decimal"><span class="note" id="eRateSrc" style="font-size:11px"></span></label>
-        <label class="fl"><span id="eCatLab">Source</span><select id="eCat"></select></label>
+        <label class="fl"><span class="row" style="gap:6px"><span id="eCatLab">Source</span><span class="spacer"></span><a class="catlink" id="eCatLink" href="#" target="_blank" rel="noopener noreferrer" hidden></a></span><select id="eCat"></select></label>
         <label class="fl incOnly">Earned from month<input type="month" id="ePeriod"></label>
         <label class="fl incOnly">Covers how many months<input type="number" id="eMonths" min="1" max="24" step="1" value="1"></label>
+        <details class="fees full incOnly" id="eFees"><summary>Fees and original amount<span id="feeSum"></span></summary>
+          <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+            <label class="fl">Original amount<input type="number" id="eOrig" step="0.01" inputmode="decimal" placeholder="before fees"></label>
+            <label class="fl">Platform fee<input type="number" id="ePlat" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+            <label class="fl">Payment fee<input type="number" id="ePay" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+            <label class="fl">Adjustment (+ or −)<input type="number" id="eAdj" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+            <div class="full note" id="feeMsg">Final = original − platform fee − payment fee + adjustment.</div>
+          </div>
+          <div class="note">Type the original amount and the fees, and the final amount is worked out. Or type the final amount and the fees, and the original is worked out. Fees are in the entry's currency. The Entries tab totals them per source.</div>
+        </details>
         <label class="fl full">Note<input type="text" id="eNote" placeholder="e.g. Q3 payout, filament for Virtu prototype"></label>
         <div class="full row">
           <div class="chips" id="quickCats"></div><span class="spacer"></span>
@@ -199,7 +245,7 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
           <button type="submit" class="btn primary" id="eSave">Save entry</button>
         </div>
       </form>
-      <div class="note">A vendor that pays 3 months at once: put the payout date, the first month it covers, and 3. The Overview then spreads it evenly over those months.</div>
+      <div class="note">A vendor that pays 3 months at once: put the payout date, the first month it covers, and 3. The Overview then spreads it evenly over those months. A refund or a correction to an earlier payment is its own entry with a negative amount.</div>
     </div>
   </section>
 
@@ -211,6 +257,19 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
       <select id="fCat" aria-label="Source or category"><option value="">All sources and categories</option></select>
     </div>
     <div class="card"><div class="tablewrap"><table id="entryTable"></table></div><div class="note" id="entrySum"></div></div>
+    <div class="card"><div class="row"><h3 id="feeTitle">Fees by source</h3><span class="spacer"></span><span class="note">Income entries with fee details, for the year and source picked above</span></div><div class="tablewrap"><table id="feeTable"></table></div></div>
+  </section>
+
+  <!-- LINKS -->
+  <section class="view" id="v-links" hidden>
+    <div class="row"><h2>Links</h2><span class="spacer"></span><button type="button" class="btn" id="linkEditBtn">Edit links</button></div>
+    <div class="linkgrid" id="linkGrid"></div>
+    <div class="card" id="linkEditor" hidden>
+      <h3>Edit links</h3>
+      <p class="note" style="margin:0">Pick an income source for a link and it also shows next to that source when you add income, and in the reminders.</p>
+      <div class="lrows" id="linkRows"></div>
+      <div class="row"><button type="button" class="btn" id="linkAdd">Add a link</button><span class="spacer"></span><button type="button" class="btn" id="linkCancel">Cancel</button><button type="button" class="btn primary" id="linkSave">Save links</button></div>
+    </div>
   </section>
 
   <!-- EVENTS -->
@@ -265,15 +324,26 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
         <label class="fl">Work calendar name<input type="text" id="sCal"></label>
         <label class="fl">Work starts<input type="time" id="sStart"></label>
         <label class="fl">Work ends<input type="time" id="sEnd"></label>
-        <label class="fl full">Income sources, one per line. Add " | spike" for income that is not steady (sponsors, launches).<textarea id="sSources"></textarea></label>
-        <label class="fl full">Expense categories, one per line<textarea id="sExp"></textarea></label>
         <div class="full row"><span class="note">New entries get the Czech National Bank rate for their date automatically, and each entry keeps its own rate. These fallback rates are used only when the ČNB rate can't be fetched, and for the CZK display switch. You can also edit these on the Settings tab of the Sheet.</span><span class="spacer"></span><button type="submit" class="btn primary">Save setup</button></div>
       </form>
     </div>
     <div class="card">
+      <h3>Income sources</h3>
+      <p class="note" style="margin:0">Renaming a source renames it on its entries too. Removing one keeps its entries as they are, shown as not in the list. <b>Steady</b> counts toward the steady income share; leave it off for one-off spikes like sponsors. <b>Remind</b> shows a note on the Overview when a regular source has no entry for last month, or the month before last for programs that report late.</p>
+      <div class="lrows" id="srcRows"></div>
+      <div class="note" id="srcGone" hidden></div>
+      <div class="row"><button type="button" class="btn" id="srcAdd">Add a source</button><span class="spacer"></span><button type="button" class="btn" id="srcUndo">Undo changes</button><button type="button" class="btn primary" id="srcSave">Save sources</button></div>
+    </div>
+    <div class="card">
+      <h3>Expense categories</h3>
+      <div class="lrows" id="catRows"></div>
+      <div class="note" id="catGone" hidden></div>
+      <div class="row"><button type="button" class="btn" id="catAdd">Add a category</button><span class="spacer"></span><button type="button" class="btn" id="catUndo">Undo changes</button><button type="button" class="btn primary" id="catSave">Save categories</button></div>
+    </div>
+    <div class="card">
       <h3>Your Sheet and import</h3>
       <div class="row"><a class="btn" id="sheetLink" href="#" target="_blank" rel="noopener" style="text-decoration:none">Open the Google Sheet</a><button type="button" class="btn" id="reloadBtn">Reload from Sheet</button></div>
-      <p class="note" style="margin:0">Import entries from a CSV with the columns <code>date,type,source,amount,currency,period_start,months,note</code>. Type is income or expense. Everything is saved in your Google Sheet, so you can also type or fix rows there and press Reload.</p>
+      <p class="note" style="margin:0">Import entries from a CSV with the columns <code>date,type,source,amount,currency,period_start,months,note</code>, and optionally <code>original,platform_fee,payment_fee,adjustment</code>. Type is income or expense. Amounts can be negative. Everything is saved in your Google Sheet, so you can also type or fix rows there and press Reload.</p>
       <div class="row"><input type="file" id="impFile" accept=".csv,text/csv" style="max-width:320px"><button type="button" class="btn" id="impBtn">Import</button><span class="note" id="impMsg"></span></div>
     </div>
   </section>
@@ -331,7 +401,7 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
       <ul class="note" style="margin:0;padding-left:18px;display:grid;gap:4px">
         <li><b>Now:</b> the current block with time left, the next block, and today's tasks. Tap a task to tick it.</li>
         <li><b>Week:</b> milestones, the week's goals (tap to tick) and how many things you finished this week.</li>
-        <li><b>Money:</b> this month against your minimum and target, the 3-month average, the steady share, and days since the last entry (amber after 7 days).</li>
+        <li><b>Money:</b> this month against your minimum and target, the 3-month average (it skips last month, which is often not complete yet), the steady share, and days since the last entry (amber after 7 days).</li>
         <li><b>Focus:</b> a 25 or 50 minute timer.</li>
         <li><b>Prompts:</b> a chime and amber LED 5 minutes before a block ends. <b>Monday numbers</b> (Mon 08:30–12:00): 30 minutes logging last week's income, expenses and audience here. <b>Friday review</b> (Fri from 15:30): what shipped, and next week's 3 goals. Tap OK to hide a prompt for the day.</li>
         <li><b>Settings</b> (gear icon): theme, brightness, chimes, rotation, touch calibration, Wi-Fi and keys. It syncs every 2 minutes.</li>
