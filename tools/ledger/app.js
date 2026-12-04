@@ -391,33 +391,18 @@ $("remindBox").onclick=e=>{const a=e.target.closest("[data-radd]"),s=e.target.cl
   if(s){const k=skipped();k.push(s.dataset.rskip);lsSet("rh3d.remindSkip",JSON.stringify(k.slice(-100)));renderReminders()}
   if(a){resetForm();S.etype="income";renderEntryCats();$("eCat").value=a.dataset.radd;catLink();$("ePeriod").value=a.dataset.ym;location.hash="#add";setTimeout(()=>$("eAmount").focus(),50)}};
 
-/* ---------- favourite links ---------- */
+/* ---------- favourite links (kept in the Links tab, edited on the hub's home page) ---------- */
 function hostOf(u){try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return u}}
-function linkTile(k){const l=(S.labels||[]).find(x=>x.id===k.source);const c=l?colorFor(l.name):"var(--accent)";const name=k.name||hostOf(k.url);
-  return `<a class="lnk" href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"><i style="background:${c}">${esc(name.slice(0,1).toUpperCase())}</i><span><b>${esc(name)}</b><small>${esc(hostOf(k.url))}</small></span></a>`}
-function renderLinks(){
-  const L=S.links||[];
-  $("linkGrid").innerHTML=L.length?L.map(linkTile).join(""):`<div class="empty">No links yet. Press Edit links to add your Patreon, PayPal, Ko-fi or affiliate dashboards.</div>`;
-  $("addLinks").innerHTML=L.length?`<span class="note">Check:</span>`+L.map(k=>`<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.name||hostOf(k.url))} ↗</a>`).join(""):"";
-  $("addLinks").hidden=!L.length;
-  if(!S.linkEdit)$("linkEditor").hidden=true}
-function linkRow(k){return `<div class="lrow" data-id="${esc(k.id||"")}"><input class="kname" placeholder="Name, e.g. Patreon" value="${esc(k.name||"")}" aria-label="Name" maxlength="40"><input class="kurl" type="url" placeholder="https://…" value="${esc(k.url||"")}" aria-label="Address"><select class="ksrc" aria-label="Income source"><option value="">No source</option>${labelsOf("income").map(l=>`<option value="${esc(l.id)}" ${l.id===k.source?"selected":""}>${esc(l.name)}</option>`).join("")}</select>${moveBtns()}</div>`}
+function renderLinks(){ // the links themselves are edited on the hub's home page
+  const L=(S.links||[]).filter(k=>k.source&&labelsOf("income").some(l=>l.id===k.source));
+  $("addLinks").innerHTML=L.length?`<span class="note">Check:</span>`+L.map(k=>`<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.name||hostOf(k.url))} ↗</a>`).join("")+`<a class="note" href="../../#links">Edit links</a>`:"";
+  $("addLinks").hidden=!L.length}
 function moveBtns(){return `<span class="mv"><button type="button" class="btn sm" data-act="up" aria-label="Move up" title="Move up">↑</button><button type="button" class="btn sm" data-act="down" aria-label="Move down" title="Move down">↓</button><button type="button" class="btn sm danger" data-act="del" aria-label="Remove" title="Remove">×</button></span>`}
 function moveRow(e){const b=e.target.closest("button[data-act]");if(!b)return false;const row=b.closest(".lrow");if(!row)return false;
   if(b.dataset.act==="up"&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
   if(b.dataset.act==="down"&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
   if(b.dataset.act==="del"){if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Remove?";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="×"}},3000);return true}row.remove()}
   return true}
-$("linkEditBtn").onclick=()=>{S.linkEdit=true;$("linkRows").innerHTML=(S.links||[]).map(linkRow).join("");if(!(S.links||[]).length)$("linkRows").innerHTML=linkRow({});$("linkEditor").hidden=false;$("linkEditBtn").hidden=true};
-$("linkAdd").onclick=()=>{$("linkRows").insertAdjacentHTML("beforeend",linkRow({}));$("linkRows").lastElementChild.querySelector("input").focus()};
-$("linkRows").onclick=e=>{moveRow(e)};
-$("linkCancel").onclick=()=>{S.linkEdit=false;$("linkEditor").hidden=true;$("linkEditBtn").hidden=false};
-$("linkSave").onclick=async()=>{
-  const list=[...$("linkRows").querySelectorAll(".lrow")].map(r=>({id:r.dataset.id,name:r.querySelector(".kname").value.trim(),url:r.querySelector(".kurl").value.trim(),source:r.querySelector(".ksrc").value})).filter(k=>k.url||k.name);
-  for(const k of list){if(k.url&&!/^https?:\/\//i.test(k.url))k.url="https://"+k.url;if(!/^https?:\/\/\S+$/i.test(k.url)){toast(`“${k.name||k.url}” needs a web address.`);return}}
-  if(!S.ready){toast("Still loading your Sheet. Try again in a moment.");return}
-  $("linkSave").disabled=true;
-  try{await api("saveLinks",list);toast("Links saved");S.linkEdit=false;$("linkEditBtn").hidden=false;await reload()}catch(e){toast(errMsg(e))}finally{$("linkSave").disabled=false}};
 
 /* ---------- sources and categories (Setup) ---------- */
 const PAL=["c1","c2","c3","c4","c5","c6","c7","c8","c9","c10","c11","c12"];
@@ -483,7 +468,7 @@ async function importCSV(){const f=$("impFile").files[0];if(!f){$("impMsg").text
   catch(e){$("impMsg").textContent=errMsg(e)}finally{$("impBtn").disabled=false}}
 
 /* ---------- routing & events ---------- */
-const VIEWS=["overview","plan","add","entries","links","events","audience","setup","help"];
+const VIEWS=["overview","plan","add","entries","events","audience","setup","help"];
 function route(){let v=(location.hash||"").slice(1);if(!VIEWS.includes(v))v="overview";
   VIEWS.forEach(x=>$("v-"+x).hidden=x!==v);
   document.querySelectorAll("nav.tabs a").forEach(a=>a.getAttribute("href")==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));

@@ -118,11 +118,6 @@ input.calc{border-style:dashed;color:var(--muted)}
 .remind{display:grid;gap:6px}
 .rem{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 /* links */
-.linkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
-a.lnk{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);text-decoration:none;min-width:0}
-a.lnk:hover{border-color:var(--accent)}
-a.lnk i{flex:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:#fff;font-style:normal;font-family:var(--f-display);font-weight:700}
-a.lnk span{display:grid;min-width:0} a.lnk b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} a.lnk small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .addlinks{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px} .addlinks a{color:var(--accent)}
 /* editable lists (sources, categories, links) */
 .lrows{display:grid;gap:6px}
@@ -145,7 +140,7 @@ label.chk{display:inline-flex;gap:5px;align-items:center;font-size:12px;color:va
 <header class="top"><div class="topin">
   <div class="brand"><a class="home" data-hub-home href="../../" aria-label="All tools" title="All tools"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></a><span class="bt">RH3D Ledger</span> <small id="syncState">loading…</small></div>
   <nav class="tabs" aria-label="Sections">
-    <a href="#overview">Overview</a><a href="#plan">Plan</a><a href="#add">Add</a><a href="#entries">Entries</a><a href="#links">Links</a><a href="#events">Events</a><a href="#audience">Audience</a><a href="#setup">Setup</a><a href="#help">Help</a>
+    <a href="#overview">Overview</a><a href="#plan">Plan</a><a href="#add">Add</a><a href="#entries">Entries</a><a href="#events">Events</a><a href="#audience">Audience</a><a href="#setup">Setup</a><a href="#help">Help</a>
   </nav>
   <div class="seg" role="group" aria-label="Currency shown">
     <button type="button" id="curUSD" aria-pressed="true">USD</button><button type="button" id="curCZK" aria-pressed="false">CZK</button>
@@ -258,18 +253,6 @@ label.chk{display:inline-flex;gap:5px;align-items:center;font-size:12px;color:va
     </div>
     <div class="card"><div class="tablewrap"><table id="entryTable"></table></div><div class="note" id="entrySum"></div></div>
     <div class="card"><div class="row"><h3 id="feeTitle">Fees by source</h3><span class="spacer"></span><span class="note">Income entries with fee details, for the year and source picked above</span></div><div class="tablewrap"><table id="feeTable"></table></div></div>
-  </section>
-
-  <!-- LINKS -->
-  <section class="view" id="v-links" hidden>
-    <div class="row"><h2>Links</h2><span class="spacer"></span><button type="button" class="btn" id="linkEditBtn">Edit links</button></div>
-    <div class="linkgrid" id="linkGrid"></div>
-    <div class="card" id="linkEditor" hidden>
-      <h3>Edit links</h3>
-      <p class="note" style="margin:0">Pick an income source for a link and it also shows next to that source when you add income, and in the reminders.</p>
-      <div class="lrows" id="linkRows"></div>
-      <div class="row"><button type="button" class="btn" id="linkAdd">Add a link</button><span class="spacer"></span><button type="button" class="btn" id="linkCancel">Cancel</button><button type="button" class="btn primary" id="linkSave">Save links</button></div>
-    </div>
   </section>
 
   <!-- EVENTS -->

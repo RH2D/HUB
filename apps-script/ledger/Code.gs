@@ -2,7 +2,7 @@
  * @OnlyCurrentDoc
  * RH3D Ledger: Apps Script backend for the RH3D Hub (version 3.0, 2026-12-04).
  * Stores income, expenses, events, audience snapshots, the plan, settings, income sources and
- * expense categories (Labels tab) and favourite links (Links tab) in this Google Sheet.
+ * expense categories (Labels tab) and the hub's favourite links (Links tab) in this Google Sheet.
  *
  * 3.0: entries keep fee details (original amount, platform fee, payment fee, adjustment) and a link
  * to their source or category by id, so renaming one renames it on old entries too. Amounts can be
@@ -31,7 +31,7 @@ var SHEETS = {
   // color: c1…c12 (the page's palette, adapts to dark mode) or #rrggbb. steady: counts as steady income.
   // remind: 0 off, 1 = remind when last month has no entry, 2 = when the month before last has none.
   Labels:   ['id', 'kind', 'name', 'color', 'steady', 'remind'],
-  Links:    ['id', 'name', 'url', 'source_id']
+  Links:    ['id', 'name', 'url', 'source_id', 'section']
 };
 // Columns kept as plain text so Sheets does not turn dates and months into Date values.
 var TEXT_COLS = { Entries: ['id', 'date', 'period_start', 'source_id'], Events: ['id', 'date'], Audience: ['month'], Plan: ['id', 'date'],
@@ -56,7 +56,7 @@ var API = {
   getAll: getAll, saveEntry: saveEntry, importEntries: importEntries, saveEvent: saveEvent,
   saveAudience: saveAudience, saveSettings: saveSettings, deleteItem: deleteItem, getRate: getRate,
   getPlan: getPlan, savePlanItem: savePlanItem, setPlanDone: setPlanDone, display: display,
-  saveLabels: saveLabels, saveLinks: saveLinks,
+  saveLabels: saveLabels, getLinks: getLinks, saveLinks: saveLinks,
   createWeekTemplate: createWeekTemplate, shiftToday: shiftToday, editDay: editDay
 };
 
@@ -280,8 +280,14 @@ function saveLabels(kind, list) {
 function readLinks_() {
   return rows_('Links').filter(function (r) { return /^https?:\/\//i.test(str_(r.url)); }).map(function (r) {
     return { id: str_(r.id) || ('row' + r._row), name: str_(r.name) || str_(r.url).replace(/^https?:\/\/(www\.)?/i, '').split('/')[0],
-             url: str_(r.url), source: str_(r.source_id) };
+             url: str_(r.url), source: str_(r.source_id), section: str_(r.section) };
   });
+}
+/** For the hub's home page: the favourite links, and the income sources a link can belong to. */
+function getLinks() {
+  ensureSheets_();
+  return { links: readLinks_(), sources: readLabels_().filter(function (l) { return l.kind === 'income'; })
+    .map(function (l) { return { id: l.id, name: l.name }; }) };
 }
 function saveLinks(list) {
   return withLock_(function () {
@@ -289,7 +295,8 @@ function saveLinks(list) {
     var rows = (list || []).map(function (x) {
       var url = String(x.url || '').trim();
       if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error('A link must start with https://');
-      return [x.id && !/^row\d+$/.test(x.id) ? String(x.id) : newId_(), String(x.name || '').trim(), url, String(x.source || '')];
+      return [x.id && !/^row\d+$/.test(x.id) ? String(x.id) : newId_(), String(x.name || '').trim(), url, String(x.source || ''),
+              String(x.section || '').replace(/\s+/g, ' ').trim().slice(0, 40)];
     });
     var sh = SpreadsheetApp.getActive().getSheetByName('Links');
     if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, SHEETS.Links.length).clearContent();

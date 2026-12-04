@@ -10,6 +10,8 @@ reaches this script through the hub with your Google sign-in.
 
 ## Updating to 3.0 (fees, sources with colours, links), about 3 min
 
+If you already pasted an earlier 3.0, paste and deploy again: the hub's links need `getLinks`.
+
 1. Open the ledger Sheet, then **Extensions > Apps Script**.
 2. **Code.gs**: select all, paste this folder's `Code.gs` over it, save. (`Auth.gs` is unchanged.)
 3. **Deploy > Manage deployments**, select the existing web app, press the pencil, set
@@ -19,7 +21,7 @@ The first time the page loads after that, the script:
 
 - adds five columns at the end of the **Entries** tab: `source_id`, `original`, `platform_fee`, `payment_fee`, `adjustment`;
 - creates a **Labels** tab from your old Setup lists (sources keep the colours they have today) and links each entry to its source or category by name;
-- creates an empty **Links** tab for the favourite links.
+- creates an empty **Links** tab for the favourite links shown on the hub's home page.
 
 Nothing is deleted. The old `sources` and `expenseCats` rows on the Settings tab stay but are no longer used.
 Existing entries keep their amount as the final amount.

@@ -2,8 +2,9 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Only this site's own files and Google's sign-in and Apps Script are allowed to load or be called. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<!-- Only this site's own files and Google's sign-in and Apps Script are allowed to load or be called.
+     Images may also come from Google's favicon service, for the icons of your links. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://www.google.com https://*.gstatic.com; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#00788a">
@@ -22,6 +23,23 @@
 <main class="wrap">
   <p class="hello" id="hello"></p>
   <ul class="tiles" id="tiles" aria-label="Tools"></ul>
+  <section class="links" id="links" hidden aria-labelledby="linksTitle">
+    <div class="links-head"><h2 id="linksTitle">Links</h2><span class="lmsg" id="lmsg" role="status"></span><button type="button" class="ghost" id="linksEdit" aria-pressed="false">Edit</button></div>
+    <div id="lgroups"></div>
+  </section>
+  <dialog class="ldlg" id="ldlg" aria-labelledby="ldlgTitle">
+    <form id="lform" novalidate>
+      <h3 id="ldlgTitle">Add a link</h3>
+      <label>Name<input id="lname" maxlength="40" placeholder="e.g. Patreon" autocomplete="off"></label>
+      <label>Address<input id="lurl" type="url" placeholder="https://www.patreon.com/…" autocomplete="off" required></label>
+      <label>Section <span class="opt">(optional)</span><input id="lsec" list="lsecs" maxlength="40" placeholder="e.g. Income, Design, Shops" autocomplete="off"><datalist id="lsecs"></datalist>
+        <small>Links with the same section are grouped under its name. Leave it empty to show the link at the top.</small></label>
+      <label>Ledger income source <span class="opt">(optional)</span><select id="lsrc"><option value="">None</option></select>
+        <small>The link then also shows next to that source when you add income, and in the Ledger's reminders.</small></label>
+      <p class="lerr" id="lerr"></p>
+      <div class="lbtns"><button type="button" class="ghost danger" id="ldel">Delete</button><span class="sp"></span><button type="button" class="ghost" id="lcancel">Cancel</button><button type="submit" class="btn">Save</button></div>
+    </form>
+  </dialog>
   <div class="install" id="install" hidden>
     <p>Install RH3D Tools as an app on this device.</p>
     <button type="button" id="installBtn" class="btn">Install</button>
