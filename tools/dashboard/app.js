@@ -35,6 +35,11 @@
   function rel(n) { return n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : n > 0 ? "in " + n + " days" : Math.abs(n) + " days ago"; }
   function money(v) { return "$" + Math.round(v || 0).toLocaleString("en-US"); }
   function colorOf(b) { return b.color || TYPE_COLORS[b.type] || "var(--accent)"; }
+  function isLight(c) {             // light event colours (Banana, Sage) get dark text
+    var m = /^#([0-9a-f]{6})$/i.exec(c || ""); if (!m) return false;
+    var n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return 0.299 * r + 0.587 * g + 0.114 * b > 165;
+  }
   function isBreak(b) { return /^(break|lunch|pause|oběd|obed)$/i.test(b.type); }
   var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.1 8.4 18.7 7z"/></svg>';
 
@@ -145,6 +150,8 @@
     });
     var box = $("now"), label = $("nowLabel"), title = $("nowTitle"), meta = $("nowMeta"), fill = $("nowFill");
     meta.textContent = "";
+    box.classList.toggle("on", !!cur);   // a running block fills the panel with its colour, like the office display
+    box.classList.toggle("lightc", !!cur && isLight(colorOf(cur)));
     if (cur) {
       var s = mins(cur.start), e = mins(cur.end);
       box.style.setProperty("--c", colorOf(cur));
