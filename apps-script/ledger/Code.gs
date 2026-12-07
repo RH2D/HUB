@@ -1,12 +1,15 @@
 /**
  * @OnlyCurrentDoc
- * RH3D Ledger: Apps Script backend for the RH3D Hub (version 3.0, 2026-12-04).
+ * RH3D Ledger: Apps Script backend for the RH3D Hub (version 3.1, 2026-12-07).
  * Stores income, expenses, events, audience snapshots, the plan, settings, income sources and
  * expense categories (Labels tab) and the hub's favourite links (Links tab) in this Google Sheet.
  *
  * 3.0: entries keep fee details (original amount, platform fee, payment fee, adjustment) and a link
  * to their source or category by id, so renaming one renames it on old entries too. Amounts can be
  * negative. The first request after the update moves the old Setup lists into the Labels tab.
+ *
+ * 3.1: milestones can have a due date (Plan tab, date column), and dashboard() feeds the hub's
+ * Dashboard tool: today's blocks, tasks, week goals, milestones, what's coming up and the money.
  *
  * This project has two files: Auth.gs (the shared sign-in check, same in every tool) and this one.
  * The ledger page in the hub signs you in with Google; every request is checked by Auth.gs first.
@@ -57,7 +60,8 @@ var API = {
   saveAudience: saveAudience, saveSettings: saveSettings, deleteItem: deleteItem, getRate: getRate,
   getPlan: getPlan, savePlanItem: savePlanItem, setPlanDone: setPlanDone, display: display,
   saveLabels: saveLabels, getLinks: getLinks, saveLinks: saveLinks,
-  createWeekTemplate: createWeekTemplate, shiftToday: shiftToday, editDay: editDay
+  createWeekTemplate: createWeekTemplate, shiftToday: shiftToday, editDay: editDay,
+  dashboard: dashboard
 };
 
 /** Run once from the editor: creates the tabs and the display key, and retires the old secret key. */
@@ -546,7 +550,8 @@ function savePlanItem(it) {
     ensureSheets_();
     var kind = ['task', 'goal', 'milestone'].indexOf(it.kind) >= 0 ? it.kind : 'task';
     if (!String(it.text || '').trim()) throw new Error('Write what the item is.');
-    var date = kind === 'goal' ? weekStart_(it.date || today_()) : kind === 'milestone' ? '' : (it.date || today_());
+    // A milestone's date is its optional due date (it.due). Older pages send today's date as `date` for it: ignored.
+    var date = kind === 'goal' ? weekStart_(it.date || today_()) : kind === 'milestone' ? String(it.due || '') : (it.date || today_());
     if (date) checkDate_(date);
     var id = it.id && !/^row\d+$/.test(it.id) ? it.id : newId_();
     var vals = [id, kind, String(it.text).trim(), date, it.done ? true : false, it.done ? now_() : ''];
@@ -604,7 +609,7 @@ var EVENT_HEX_ = { '1': '#7986CB', '2': '#33B679', '3': '#8E24AA', '4': '#E67C73
                    '7': '#039BE5', '8': '#616161', '9': '#3F51B5', '10': '#0B8043', '11': '#D50000' };
 
 /** Today's time blocks from the work calendar. The word before ':' in the title is the block type. */
-function blocks_(settings) {
+function blocks_(settings, raw) {
   var cals = CalendarApp.getCalendarsByName(settings.calendarName || 'RH3D Work');
   if (!cals.length) return { error: 'Calendar "' + settings.calendarName + '" not found', list: [] };
   var now = new Date();
@@ -616,7 +621,7 @@ function blocks_(settings) {
     return { start: hm_(ev.getStartTime()), end: hm_(ev.getEndTime()), type: type, title: m ? (m[2] || m[1]) : title,
              color: EVENT_HEX_[ev.getColor()] || '', id: String(ev.getId()).slice(0, 63) };
   }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
-  list.forEach(function (b) { b.title = displayText_(b.title).slice(0, 120); b.type = displayText_(b.type); });
+  if (!raw) list.forEach(function (b) { b.title = displayText_(b.title).slice(0, 120); b.type = displayText_(b.type); });
   return { error: null, list: list, skipped: skipped };
 }
 function isSkipped_(ev) { return ev.getTag('rh3dSkip') === '1'; }
@@ -674,6 +679,51 @@ function display() {
     milestones: plan.milestones.slice(0, 3).map(function (r) { return displayText_(r.text).slice(0, 160); }),
     doneToday: doneToday, doneWeek: doneWeek,
     money: (function () { var all = getAll(); return money_(all.entries, settings, all.labels); })()
+  };
+}
+
+/* ---------- hub Dashboard tool ---------- */
+
+var DASH_DAYS_ = 14;
+
+/**
+ * Everything the hub's Dashboard shows on one screen, in full text (the PC has every font):
+ * today's blocks, today's and tomorrow's tasks, the week's goals, milestones with their due dates,
+ * what is coming up in the next 14 days, and this month's money against the goal.
+ */
+function dashboard() {
+  ensureSheets_();
+  var settings = readSettings_(), t = today_(), tm = addDays_(t, 1), ws = weekStart_(t), we = addDays_(ws, 6);
+  var horizon = addDays_(t, DASH_DAYS_), all = planRows_(), b = blocks_(settings, true);
+  var item = function (r) { return { id: r.id, text: r.text, date: r.date, done: r.done, doneAt: r.doneAt }; };
+  var tasks = all.filter(function (r) { return r.kind === 'task'; });
+  var doneToday = 0, doneWeek = 0;
+  all.forEach(function (r) {
+    if (!r.done || !r.doneAt) return;
+    var d = r.doneAt.slice(0, 10);
+    if (d === t) doneToday++;
+    if (d >= ws && d <= t) doneWeek++;
+  });
+  // Milestones: open ones in the Plan tab's order (the first is the main one), and the ones
+  // reached in the last 7 days, so a win stays on screen for a while.
+  var ms = all.filter(function (r) { return r.kind === 'milestone' && (!r.done || r.doneAt.slice(0, 10) >= addDays_(t, -7)); });
+  var data = getAll();
+  return {
+    date: t, time: hm_(new Date()), weekStart: ws, weekEnd: we, horizon: horizon,
+    work: { start: settings.workStart, end: settings.workEnd },
+    blocks: b.list, calendarError: b.error, skipped: b.skipped || 0,
+    carried: tasks.filter(function (r) { return !r.done && r.date < t && r.date >= addDays_(t, -CARRY_DAYS); }).map(item),
+    today: tasks.filter(function (r) { return r.date === t; }).map(item),
+    tomorrow: tasks.filter(function (r) { return r.date === tm; }).map(item),
+    later: tasks.filter(function (r) { return !r.done && r.date > tm && r.date <= horizon; }).map(item),
+    goals: all.filter(function (r) { return r.kind === 'goal' && r.date === ws; }).map(item),
+    lastGoals: all.filter(function (r) { return r.kind === 'goal' && r.date === addDays_(ws, -7); }).map(item),
+    milestones: ms.map(item),
+    events: data.events.filter(function (e) { return e.date >= t && e.date <= horizon; })
+      .sort(function (a, b2) { return a.date < b2.date ? -1 : 1; })
+      .map(function (e) { return { date: e.date, kind: e.kind, title: e.title }; }),
+    doneToday: doneToday, doneWeek: doneWeek,
+    money: money_(data.entries, settings, data.labels)
   };
 }
 

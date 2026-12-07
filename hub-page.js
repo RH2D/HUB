@@ -34,7 +34,7 @@
     var first = (me && me.name ? me.name.split(" ")[0] : "");
     $("hello").textContent = first ? "Hi " + first + ". Pick a tool." : "Pick a tool.";
     (CFG.tools || []).forEach(function (t) {
-      if (!t.api) { setState(t.id, "warn", "Backend URL not set in config.js"); return; }
+      if (!t.api && !t.backend) { setState(t.id, "warn", "Backend URL not set in config.js"); return; }
       Hub.api(t.id).call("hubPing")
         .then(function () { setState(t.id, "ok", "Connected"); })
         .catch(function (e) { setState(t.id, "bad", e.message); });

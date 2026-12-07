@@ -102,6 +102,8 @@ button.btn:disabled{opacity:.5;cursor:not-allowed}
 .plist input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--accent)}
 .plist .x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;padding:0 4px}
 .padd{display:flex;gap:8px}
+.padd .due,.plist .due{flex:none;width:auto;font:inherit;font-size:.85rem;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+.plist .due:invalid,.plist .due[value=""]{color:var(--muted)}
 .empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
 @media (prefers-reduced-motion: no-preference){.meter i{transition:width .4s ease}}
 /* entries: details and fees */
@@ -202,8 +204,8 @@ label.chk{display:inline-flex;gap:5px;align-items:center;font-size:12px;color:va
       <div class="card"><div class="row"><h3>This week's goals</h3><span class="spacer"></span><span class="note">At most 3</span></div><ul class="plist" id="listGoals"></ul>
         <form class="padd" data-kind="goal" data-day="today"><input type="text" id="addGoal" placeholder="Add a goal for this week" maxlength="160" aria-label="New weekly goal"><button class="btn" type="submit">Add</button></form></div>
       <div class="card"><div class="row"><h3>Milestones</h3><span class="spacer"></span><span class="note">The first one is the main one</span></div><ul class="plist" id="listMs"></ul>
-        <form class="padd" data-kind="milestone" data-day="today"><input type="text" id="addMs" placeholder="e.g. Virtu: final BOM sent" maxlength="160" aria-label="New milestone"><button class="btn" type="submit">Add</button></form>
-        <div class="note">Tick one when it's reached. The display's Week screen shows up to 3.</div></div>
+        <form class="padd" data-kind="milestone" data-day="today"><input type="text" id="addMs" placeholder="e.g. Virtu: final BOM sent" maxlength="160" aria-label="New milestone"><input type="date" id="addMsDue" class="due" aria-label="Due date (optional)" title="Due date (optional)"><button class="btn" type="submit">Add</button></form>
+        <div class="note">Bigger goals for the next weeks, each with a due date if it has one (change it on the right of each row). Tick one when it's reached. The Dashboard counts down to the due dates; the display's Week screen shows up to 3.</div></div>
     </div>
   </section>
 

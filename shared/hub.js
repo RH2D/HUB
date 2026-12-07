@@ -5,6 +5,8 @@
  *   Hub.ready()                 resolves once you are signed in (shows the sign-in screen if needed)
  *   Hub.api("ledger").call(fn, ...args)   calls that tool's Apps Script backend with your sign-in
  *   Hub.signOut()
+ *   Hub.renewQuietly()          gets a new sign-in without showing the sign-in screen (for pages left open all day)
+ *   Hub.expiresAt()             when the current sign-in runs out (ms), or 0
  *   Hub.root                    URL of the hub's home page
  *
  * Any element with data-hub-account gets "you@… · Sign out". Any link with data-hub-home goes to the hub.
@@ -109,6 +111,23 @@
     return new Promise(function (resolve) { waiters.push(resolve); showGate(message); });
   }
 
+  /** A new token without the sign-in screen: Google's quiet re-sign-in for a returning user.
+      Resolves with the token, or rejects after `ms` if the browser wants a click. */
+  function renewQuietly(ms) {
+    if (token && fresh(claims)) return Promise.resolve(token);
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var w = function (t) { if (!done) { done = true; clearTimeout(timer); resolve(t); } };
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true; waiters = waiters.filter(function (f) { return f !== w; });
+        reject(new Error("Sign in again to keep this page up to date."));
+      }, ms || 20000);
+      waiters.push(w);
+      loadGis().then(function () { google.accounts.id.prompt(); }).catch(function () {});
+    });
+  }
+
   function signOut() {
     token = null; claims = null; ls(K_TOKEN, null); ls(K_HINT, null);
     autoTried = true;
@@ -182,6 +201,8 @@
   function toolCfg(id) {
     var t = (CFG.tools || []).filter(function (x) { return x.id === id; })[0];
     if (!t) throw new Error("Unknown tool: " + id);
+    // A tool with `backend: "<other id>"` uses that tool's Apps Script (the dashboard reads the ledger's).
+    if (!t.api && t.backend && t.backend !== id) return toolCfg(t.backend);
     return t;
   }
 
@@ -250,6 +271,8 @@
     ready: function () { return getToken().then(function () { return claims; }); },
     api: api,
     signOut: signOut,
+    renewQuietly: renewQuietly,
+    expiresAt: function () { return claims && typeof claims.exp === "number" ? claims.exp * 1000 : 0; },
     user: function () { return claims ? { email: claims.email, name: claims.name } : null; }
   };
 })();

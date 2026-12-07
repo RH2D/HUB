@@ -296,7 +296,7 @@ async function loadDay(){try{renderDay(await api("display"))}catch(e){$("dayBloc
 function renderDay(d){const now=d.time||"";const bl=d.blocks||[];
   $("dayBlocks").innerHTML=d.calendarError?`<span class="note">${esc(d.calendarError)}</span>`:bl.length?bl.map(b=>{const past=b.end<=now,cur=b.start<=now&&now<b.end;
     return `<span class="pill" style="${b.color?`border-color:${esc(b.color)};`:""}${past?"opacity:.45;":""}${cur?"font-weight:700;":""}">${esc(b.start)}–${esc(b.end)} ${esc(b.type)}: ${esc(b.title)}</span>`}).join(""):`<span class="note">No blocks today. Create the week template on the Help tab.</span>`}
-function planLi(it,tag){return `<li data-id="${esc(it.id)}" class="${it.done?"done":""}"><input type="checkbox" ${it.done?"checked":""} aria-label="Done"><span>${esc(it.text)}${tag?` <small class="pill">${esc(tag)}</small>`:""}</span><button class="x" type="button" aria-label="Remove" title="Remove">×</button></li>`}
+function planLi(it,tag,due){return `<li data-id="${esc(it.id)}" class="${it.done?"done":""}"><input type="checkbox" ${it.done?"checked":""} aria-label="Done"><span>${esc(it.text)}${tag?` <small class="pill">${esc(tag)}</small>`:""}</span>${due?`<input type="date" class="due" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(it.date||"")?it.date:"")}" aria-label="Due date" title="Due date">`:""}<button class="x" type="button" aria-label="Remove" title="Remove">×</button></li>`}
 function renderPlan(){const P=S.plan;if(!P)return;const t=P.today,tm=addDays(t,1);
   const fmtD=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
   $("todayTitle").textContent="Today, "+fmtD(t);$("tomorrowTitle").textContent="Tomorrow, "+fmtD(tm);
@@ -307,12 +307,14 @@ function renderPlan(){const P=S.plan;if(!P)return;const t=P.today,tm=addDays(t,1
   $("listGoals").innerHTML=P.goals.map(x=>planLi(x)).join("")||`<li><span class="note">No goals for this week yet.</span></li>`;
   const mss=P.milestones||(P.milestone?[P.milestone]:[]);
   $("milestoneBox").textContent=mss.length?"Main milestone: "+mss[0].text:"No milestone set yet. Add one at the bottom.";
-  $("listMs").innerHTML=mss.map((x,i)=>planLi(x,i===0?"main":"")).join("")||`<li><span class="note">No open milestones.</span></li>`;
+  $("listMs").innerHTML=mss.map((x,i)=>planLi(x,i===0?"main":"",true)).join("")||`<li><span class="note">No open milestones.</span></li>`;
   const n=P.tasks.filter(x=>x.done&&x.date<=t).length+P.goals.filter(x=>x.done).length;$("planDone").textContent=`${n} done this week`;
   [["addToday",tt.length],["addGoal",P.goals.length]].forEach(([id,c])=>$(id).placeholder=c>=3?"That's 3 already. Add more only if you must.":id==="addGoal"?"Add a goal for this week":"Add a task for today")}
 document.querySelectorAll("form.padd[data-kind]").forEach(f=>f.onsubmit=async ev=>{ev.preventDefault();const inp=f.querySelector("input");const text=inp.value.trim();if(!text)return;
-  const date=f.dataset.day==="tomorrow"?addDays(today(),1):today();inp.value="";
-  try{await api("savePlanItem",{kind:f.dataset.kind,text,date});await loadPlan()}catch(e){toast(errMsg(e));inp.value=text}});
+  const date=f.dataset.day==="tomorrow"?addDays(today(),1):today();inp.value="";const dueI=f.querySelector("input.due"),due=dueI?dueI.value:"";if(dueI)dueI.value="";
+  try{await api("savePlanItem",{kind:f.dataset.kind,text,date,due});await loadPlan()}catch(e){toast(errMsg(e));inp.value=text}});
+$("listMs").addEventListener("change",async ev=>{if(!ev.target.matches("input.due"))return;const li=ev.target.closest("li[data-id]");const it=((S.plan&&S.plan.milestones)||[]).find(x=>x.id===li.dataset.id);if(!it)return;
+  try{await api("savePlanItem",{id:it.id,kind:"milestone",text:it.text,due:ev.target.value,done:it.done});toast(ev.target.value?"Due date saved":"Due date removed");await loadPlan()}catch(e){toast(errMsg(e))}});
 ["listToday","listTomorrow","listGoals","listMs"].forEach(id=>$(id).addEventListener("click",async ev=>{const li=ev.target.closest("li[data-id]");if(!li)return;const pid=li.dataset.id;
   if(ev.target.matches("input[type=checkbox]")){li.classList.toggle("done",ev.target.checked);try{await api("setPlanDone",pid,ev.target.checked)}catch(e){toast(errMsg(e))}loadPlan()}
   if(ev.target.matches(".x")){if(!ev.target.dataset.armed){ev.target.dataset.armed="1";ev.target.textContent="Remove?";setTimeout(()=>{if(ev.target.isConnected){delete ev.target.dataset.armed;ev.target.textContent="×"}},3000);return}

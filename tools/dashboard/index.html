@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#101614">
+<title>Dashboard</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../shared/hub.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div class="dash" id="dash">
+  <header class="top">
+    <div class="clock"><span id="time">--:--</span></div>
+    <div class="when"><div class="day" id="day">Loading…</div><div class="sub" id="sub"></div></div>
+    <div class="tools">
+      <div class="workday" id="workday" hidden><div class="wbar"><i id="wfill"></i></div><span id="wtext"></span></div>
+      <div class="sync"><span class="dot" id="sdot"></span><span id="stext">Connecting…</span></div>
+      <div class="btns">
+        <button type="button" class="ib" id="signin" hidden>Sign in</button>
+        <button type="button" class="ib" id="reload" title="Refresh now (R)" aria-label="Refresh now"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.5A10 10 0 1 0 22 12h-2a8 8 0 1 1-8-8z"/></svg></button>
+        <button type="button" class="ib" id="theme" title="Light or dark (T)" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+        <button type="button" class="ib" id="full" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
+        <a class="ib" data-hub-home href="../../" title="All tools" aria-label="All tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></a>
+      </div>
+    </div>
+  </header>
+
+  <section class="now" id="now" aria-live="polite">
+    <div class="nowmain">
+      <div class="nowlabel" id="nowLabel">Now</div>
+      <div class="nowtitle" id="nowTitle">…</div>
+      <div class="nowmeta" id="nowMeta"></div>
+      <div class="nowbar"><i id="nowFill"></i></div>
+    </div>
+    <div class="nownext" id="nowNext"></div>
+  </section>
+
+  <section class="card c-blocks"><h2>Today's blocks <span class="hint" id="blocksHint"></span></h2><ol class="blocks" id="blocks"></ol></section>
+  <section class="card c-tasks"><h2>Tasks <span class="hint" id="tasksHint"></span></h2><ul class="list" id="tasks"></ul><h3 id="tmTitle">Tomorrow</h3><ul class="list small" id="tomorrow"></ul></section>
+  <section class="card c-goals"><h2>This week <span class="hint" id="goalsHint"></span></h2><div class="weekdots" id="weekdots"></div><ul class="list" id="goals"></ul></section>
+  <section class="card c-ms"><h2>Milestones <span class="hint" id="msHint"></span></h2><ul class="list ms" id="ms"></ul></section>
+  <section class="card c-up"><h2>Coming up <span class="hint">next 14 days</span></h2><ul class="up" id="up"></ul></section>
+  <section class="card c-money"><h2>This month</h2><div id="money"></div></section>
+</div>
+<script src="../../config.js"></script>
+<script src="../../shared/hub.js"></script>
+<script src="app.js"></script>
+</body></html>

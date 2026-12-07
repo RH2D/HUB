@@ -14,6 +14,7 @@ window.HUB_CONFIG = {
   //   id    short name, same as the folder name
   //   api   the tool's Apps Script web app URL (ends in /exec)
   //   icon  an SVG in the tool's folder
+  //   backend  instead of api: use another tool's backend (by id)
   tools: [
     {
       id: "ledger",
@@ -30,6 +31,14 @@ window.HUB_CONFIG = {
       path: "tools/filament/",
       icon: "tools/filament/icon.svg",
       api: "https://script.google.com/macros/s/AKfycbw03Eu3PjwZDapL6iUSNjN6mVgqho4CnHjRckGuIA32UtbzbUicVuSE_c2AVNflvklpYg/exec"
+    },
+    {
+      id: "dashboard",
+      name: "Dashboard",
+      description: "Today, this week and your goals on one screen",
+      path: "tools/dashboard/",
+      icon: "tools/dashboard/icon.svg",
+      backend: "ledger"          // reads the plan, calendar and money from the Ledger's Apps Script
     }
   ]
 };

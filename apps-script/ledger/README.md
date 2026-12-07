@@ -5,8 +5,18 @@ reaches this script through the hub with your Google sign-in.
 
 | File | What it is |
 |---|---|
-| `Code.gs` | The backend: entries, events, audience, plan, settings, sources and categories, links, office display. |
+| `Code.gs` | The backend: entries, events, audience, plan, settings, sources and categories, links, office display, hub Dashboard. |
 | `Auth.gs` | The hub's shared sign-in check. Same file as in the filament script, never edited per tool. |
+
+## Updating to 3.1 (Dashboard tool, milestone due dates), about 2 min
+
+1. Open the ledger Sheet, then **Extensions > Apps Script**.
+2. **Code.gs**: select all, paste this folder's `Code.gs` over it, save. (`Auth.gs` is unchanged.)
+3. **Deploy > Manage deployments**, select the existing web app, press the pencil, set
+   **Version: New version**, then **Deploy**. The `/exec` URL stays the same.
+
+3.1 adds `dashboard()`, which the hub's Dashboard tool reads (it has no backend of its own), and lets a
+milestone keep a due date in the Plan tab's `date` column. Nothing in the Sheet changes.
 
 ## Updating to 3.0 (fees, sources with colours, links), about 3 min
 
