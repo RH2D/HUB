@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#5b4bb7">
+<title>To-do</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../shared/hub.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="bar">
+  <a class="ib" data-hub-home href="../../" title="All tools" aria-label="All tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></a>
+  <nav class="tabs" id="tabs" aria-label="Views">
+    <a href="#focus" data-v="focus">Focus</a>
+    <a href="#projects" data-v="projects">Projects</a>
+    <a href="#inbox" data-v="inbox">Inbox <b class="count" id="inboxCount" hidden></b></a>
+    <a href="#review" data-v="review">Review</a>
+    <a href="#chair" data-v="chair" title="Calm view for the comfy chair">Chair</a>
+  </nav>
+  <span class="sync" id="sync" title="Saved"></span>
+  <button type="button" class="ib" id="theme" title="Light or dark" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+  <span data-hub-account></span>
+</header>
+
+<form class="quick" id="quick" autocomplete="off">
+  <input id="quickText" placeholder="Add a task… (Enter)" aria-label="Add a task" maxlength="300">
+  <span class="quickwhere" id="quickWhere"></span>
+</form>
+
+<p class="msg" id="msg" role="status"></p>
+<main id="view" class="view"></main>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Edit"></aside>
+<div class="menu" id="menu" hidden></div>
+
+<script src="../../config.js"></script>
+<script src="../../shared/hub.js"></script>
+<script src="app.js"></script>
+</body></html>

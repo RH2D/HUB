@@ -39,6 +39,14 @@ window.HUB_CONFIG = {
       path: "tools/dashboard/",
       icon: "tools/dashboard/icon.svg",
       backend: "ledger"          // reads the plan, calendar and money from the Ledger's Apps Script
+    },
+    {
+      id: "todo",
+      name: "To-do",
+      description: "Areas, projects and tasks, today and this week",
+      path: "tools/todo/",
+      icon: "tools/todo/icon.svg",
+      backend: "ledger"          // keeps everything in the Ledger's Plan tab
     }
   ]
 };

@@ -1,6 +1,6 @@
 /**
  * @OnlyCurrentDoc
- * RH3D Ledger: Apps Script backend for the RH3D Hub (version 3.1, 2026-12-07).
+ * RH3D Ledger: Apps Script backend for the RH3D Hub (version 3.2, 2026-12-14).
  * Stores income, expenses, events, audience snapshots, the plan, settings, income sources and
  * expense categories (Labels tab) and the hub's favourite links (Links tab) in this Google Sheet.
  *
@@ -10,6 +10,11 @@
  *
  * 3.1: milestones can have a due date (Plan tab, date column), and dashboard() feeds the hub's
  * Dashboard tool: today's blocks, tasks, week goals, milestones, what's coming up and the money.
+ *
+ * 3.2: the hub's To-do tool keeps its areas, projects and tasks in the Plan tab (new columns at the end:
+ * area, project, priority, due, note, steps, status, chair, sort, created). A task's `date` is the day
+ * you plan to do it, so it shows on the Dashboard and the desk display like any other task. A task with
+ * no date stays in the to-do list only. API: todoLoad, todoSave, todoDone, todoDelete, todoImport.
  *
  * This project has two files: Auth.gs (the shared sign-in check, same in every tool) and this one.
  * The ledger page in the hub signs you in with Google; every request is checked by Auth.gs first.
@@ -28,7 +33,13 @@ var SHEETS = {
              'source_id', 'original', 'platform_fee', 'payment_fee', 'adjustment'],
   Events:   ['id', 'date', 'kind', 'title', 'note', 'created'],
   Audience: ['month', 'patreon_paid', 'patreon_free', 'youtube', 'instagram', 'discord', 'updated'],
-  Plan:     ['id', 'kind', 'text', 'date', 'done', 'done_at'],
+  // kind: task | goal | milestone, and for the To-do tool also area | project.
+  // date: a task's do date, a goal's week (Monday), a milestone's due date. The columns after done_at
+  // belong to the To-do tool: area and project hold ids of area/project rows, priority 0-4 (0 = U urgent), due = deadline,
+  // steps = JSON list of {t, d}, status '' or 'waiting' (for an area: its colour c0-c9), chair = a sit-and-think task,
+  // sort = order of areas.
+  Plan:     ['id', 'kind', 'text', 'date', 'done', 'done_at',
+             'area', 'project', 'priority', 'due', 'note', 'steps', 'status', 'chair', 'sort', 'created'],
   Settings: ['key', 'value'],
   // Income sources (kind income) and expense categories (kind expense), in the order shown.
   // color: c1…c12 (the page's palette, adapts to dark mode) or #rrggbb. steady: counts as steady income.
@@ -37,7 +48,7 @@ var SHEETS = {
   Links:    ['id', 'name', 'url', 'source_id', 'section']
 };
 // Columns kept as plain text so Sheets does not turn dates and months into Date values.
-var TEXT_COLS = { Entries: ['id', 'date', 'period_start', 'source_id'], Events: ['id', 'date'], Audience: ['month'], Plan: ['id', 'date'],
+var TEXT_COLS = { Entries: ['id', 'date', 'period_start', 'source_id'], Events: ['id', 'date'], Audience: ['month'], Plan: ['id', 'date', 'area', 'project', 'due', 'steps'],
                   Settings: ['key', 'value'], Labels: ['id', 'color'], Links: ['id', 'url', 'source_id'] };
 
 var DEFAULT_SETTINGS = {
@@ -61,7 +72,8 @@ var API = {
   getPlan: getPlan, savePlanItem: savePlanItem, setPlanDone: setPlanDone, display: display,
   saveLabels: saveLabels, getLinks: getLinks, saveLinks: saveLinks,
   createWeekTemplate: createWeekTemplate, shiftToday: shiftToday, editDay: editDay,
-  dashboard: dashboard
+  dashboard: dashboard,
+  todoLoad: todoLoad, todoSave: todoSave, todoDone: todoDone, todoDelete: todoDelete, todoImport: todoImport
 };
 
 /** Run once from the editor: creates the tabs and the display key, and retires the old secret key. */
@@ -569,6 +581,153 @@ function setPlanDone(id, done) {
     if (row < 2) throw new Error('That item is gone. Reload.');
     SpreadsheetApp.getActive().getSheetByName('Plan').getRange(row, 5, 1, 2).setValues([[!!done, done ? now_() : '']]);
     return true;
+  });
+}
+
+/* ---------- hub To-do tool (3.2) ---------- */
+
+var TODO_KEEP_DONE_DAYS_ = 30;   // finished tasks stay visible (Done list, weekly review) for 30 days
+
+function steps_(v) {
+  try { var a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a.map(function (x) { return { t: String(x.t || ''), d: !!x.d }; }).filter(function (x) { return x.t; }) : []; }
+  catch (e) { return []; }
+}
+function prio_(v) { var n = parseInt(v, 10); return n >= 0 && n <= 4 ? n : 2; }   // 0 = U, urgent: today, asap
+
+function todoRows_() {
+  return rows_('Plan').filter(function (r) { return str_(r.text) !== ''; }).map(function (r) {
+    return { id: str_(r.id) || ('row' + r._row), kind: (str_(r.kind) || 'task').toLowerCase(), text: str_(r.text),
+             date: str_(r.date), done: bool_(r.done), doneAt: str_(r.done_at, 'yyyy-MM-dd HH:mm'),
+             area: str_(r.area), project: str_(r.project), priority: prio_(r.priority), due: str_(r.due),
+             note: str_(r.note), steps: steps_(r.steps), status: str_(r.status) === 'waiting' ? 'waiting' : '',
+             color: /^c\d$/.test(str_(r.status)) ? str_(r.status) : '',
+             chair: bool_(r.chair), sort: num_(r.sort) || 0, created: str_(r.created, 'yyyy-MM-dd HH:mm'), _row: r._row };
+  });
+}
+
+/** Everything the To-do page needs: areas, projects, tasks (open ones and those finished in the last 30 days),
+ *  and this week's goals from the Ledger plan. */
+function todoLoad() {
+  ensureSheets_();
+  var t = today_(), keep = addDays_(t, -TODO_KEEP_DONE_DAYS_), ws = weekStart_(t), all = todoRows_();
+  var clean = function (r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== '_row') o[k] = r[k]; }); return o; };
+  // Per project: [done, total] over all its tasks, also those finished long ago (for the progress bars).
+  var counts = {};
+  all.forEach(function (r) {
+    if (r.kind !== 'task' || !r.project) return;
+    var c = counts[r.project] || (counts[r.project] = [0, 0]);
+    c[1]++; if (r.done) c[0]++;
+  });
+  return {
+    today: t, weekStart: ws, counts: counts,
+    areas: all.filter(function (r) { return r.kind === 'area'; }).sort(function (a, b) { return a.sort - b.sort; }).map(clean),
+    projects: all.filter(function (r) { return r.kind === 'project'; }).map(clean),
+    tasks: all.filter(function (r) { return r.kind === 'task' && (!r.done || r.doneAt.slice(0, 10) >= keep); }).map(clean),
+    goals: all.filter(function (r) { return r.kind === 'goal' && r.date === ws; }).map(clean)
+  };
+}
+
+function todoValues_(it, old) {
+  var kind = ['area', 'project', 'task'].indexOf(it.kind) >= 0 ? it.kind : 'task';
+  var text = String(it.text || '').trim();
+  if (!text) throw new Error(kind === 'task' ? 'Write what the task is.' : 'Give it a name.');
+  var date = kind === 'task' ? String(it.date || '') : '', due = kind === 'area' ? '' : String(it.due || '');
+  if (date) checkDate_(date);
+  if (due) checkDate_(due);
+  var done = !!it.done;
+  var doneAt = done ? (old && old.done ? old.doneAt : now_()) : '';
+  var steps = kind === 'task' ? JSON.stringify(steps_(JSON.stringify(it.steps || []))) : '';
+  return [old ? old.id : newId_(), kind, text, date, done, doneAt,
+          kind === 'area' ? '' : String(it.area || ''), kind === 'task' ? String(it.project || '') : '',
+          kind === 'area' ? '' : prio_(it.priority), due, String(it.note || ''), steps === '[]' ? '' : steps,
+          kind === 'task' ? (it.status === 'waiting' ? 'waiting' : '') : kind === 'area' && /^c\d$/.test(String(it.color || '')) ? it.color : '',
+          kind === 'task' && !!it.chair,
+          kind === 'area' ? (Number(it.sort) || 0) : '', old ? old.created : now_()];
+}
+
+/** Adds or changes an area, project or task. Returns its id. */
+function todoSave(it) {
+  return withLock_(function () {
+    ensureSheets_();
+    var old = null;
+    if (it.id) {
+      old = todoRows_().filter(function (r) { return r.id === it.id; })[0];
+      if (!old) throw new Error('That item is gone. Reload the page.');
+    }
+    var vals = todoValues_(it, old), sh = SpreadsheetApp.getActive().getSheetByName('Plan');
+    if (old) sh.getRange(old._row, 1, 1, vals.length).setValues([vals]); else sh.appendRow(vals);
+    return vals[0];
+  });
+}
+
+function todoDone(id, done) { return setPlanDone(id, done); }
+
+/** Deletes an item. An area's projects and tasks go to the Inbox; a project's tasks stay in its area. */
+function todoDelete(id) {
+  return withLock_(function () {
+    var all = todoRows_(), it = all.filter(function (r) { return r.id === id; })[0];
+    if (!it) throw new Error('That item is gone already. Reload the page.');
+    var sh = SpreadsheetApp.getActive().getSheetByName('Plan');
+    var cArea = SHEETS.Plan.indexOf('area') + 1, cProj = SHEETS.Plan.indexOf('project') + 1;
+    all.forEach(function (r) {
+      if (it.kind === 'area' && r.area === id) sh.getRange(r._row, cArea).setValue('');
+      if (it.kind === 'project' && r.project === id) {
+        sh.getRange(r._row, cProj).setValue('');
+        if (!r.area) sh.getRange(r._row, cArea).setValue(it.area);
+      }
+    });
+    sh.deleteRow(it._row);
+    return true;
+  });
+}
+
+/**
+ * Adds many items at once (the page's Import box). Each item: {kind, text, area, project, priority, due, date,
+ * note, steps, chair, status}. For projects and tasks, `area` and `project` are NAMES here: an existing area or
+ * project with that name is used, otherwise one is created. Returns how many rows were added.
+ */
+function todoImport(list) {
+  if (!Array.isArray(list) || !list.length) throw new Error('Nothing to import.');
+  if (list.length > 500) throw new Error('At most 500 lines at a time.');
+  return withLock_(function () {
+    ensureSheets_();
+    var all = todoRows_(), rows = [];
+    var areas = {}, projects = {}, maxSort = 0;
+    all.forEach(function (r) {
+      if (r.kind === 'area') { areas[r.text.toLowerCase()] = r.id; maxSort = Math.max(maxSort, r.sort); }
+      if (r.kind === 'project') projects[r.area + '|' + r.text.toLowerCase()] = r.id;
+    });
+    function areaId(name) {
+      name = String(name || '').trim(); if (!name) return '';
+      var k = name.toLowerCase();
+      if (!areas[k]) {
+        var n = Object.keys(areas).length, color = 'c' + [0, 4, 2, 7, 5, 1, 3, 6, 8, 9][n % 10];   // same order as the page
+        var v = todoValues_({ kind: 'area', text: name, sort: ++maxSort, color: color }, null); rows.push(v); areas[k] = v[0];
+      }
+      return areas[k];
+    }
+    function projectId(aid, name, extra) {
+      name = String(name || '').trim(); if (!name) return '';
+      var k = aid + '|' + name.toLowerCase();
+      if (!projects[k]) {
+        var v = todoValues_({ kind: 'project', text: name, area: aid, priority: extra && extra.priority, due: extra && extra.due, note: extra && extra.note }, null);
+        rows.push(v); projects[k] = v[0];
+      }
+      return projects[k];
+    }
+    list.forEach(function (x) {
+      var aid = areaId(x.area);
+      if (x.kind === 'area') return;
+      if (x.kind === 'project') { projectId(aid, x.text, x); return; }
+      var pid = projectId(aid, x.project);
+      rows.push(todoValues_({ kind: 'task', text: x.text, area: aid, project: pid, priority: x.priority, due: x.due, date: x.date,
+                              note: x.note, steps: x.steps, chair: x.chair, status: x.status }, null));
+    });
+    if (rows.length) {
+      var sh = SpreadsheetApp.getActive().getSheetByName('Plan');
+      sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    }
+    return rows.length;
   });
 }
 

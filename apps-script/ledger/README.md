@@ -5,8 +5,22 @@ reaches this script through the hub with your Google sign-in.
 
 | File | What it is |
 |---|---|
-| `Code.gs` | The backend: entries, events, audience, plan, settings, sources and categories, links, office display, hub Dashboard. |
+| `Code.gs` | The backend: entries, events, audience, plan, settings, sources and categories, links, office display, hub Dashboard and To-do. |
 | `Auth.gs` | The hub's shared sign-in check. Same file as in the filament script, never edited per tool. |
+
+## Updating to 3.2 (To-do tool), about 2 min
+
+1. Open the ledger Sheet, then **Extensions > Apps Script**.
+2. **Code.gs**: select all, paste this folder's `Code.gs` over it, save. (`Auth.gs` is unchanged.)
+3. **Deploy > Manage deployments**, select the existing web app, press the pencil, set
+   **Version: New version**, then **Deploy**. The `/exec` URL stays the same.
+
+The first time the To-do page loads, the script adds ten columns at the end of the **Plan** tab:
+`area`, `project`, `priority`, `due`, `note`, `steps`, `status`, `chair`, `sort`, `created`.
+Areas and projects are Plan rows too (kind `area` and `project`). A task's `date` is the day you plan to do it,
+so planned to-do tasks show on the Dashboard, the desk display and the Ledger's Plan page with no other change.
+Tasks without a date stay in the to-do list only. Nothing existing changes; old tasks appear in the to-do list
+with priority P2 and no area.
 
 ## Updating to 3.1 (Dashboard tool, milestone due dates), about 2 min
 
