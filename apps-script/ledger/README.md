@@ -8,6 +8,12 @@ reaches this script through the hub with your Google sign-in.
 | `Code.gs` | The backend: entries, events, audience, plan, settings, sources and categories, links, office display, hub Dashboard and To-do. |
 | `Auth.gs` | The hub's shared sign-in check. Same file as in the filament script, never edited per tool. |
 
+## Updating to 3.3 (repeating tasks), about 2 min
+
+Paste `Code.gs` and deploy a **New version**, as below. The Plan tab gets one more column at the end, `repeat`.
+Ticking a repeating task anywhere (To-do, Dashboard, Ledger, desk display) keeps a finished copy and moves the task
+to its next time. Do this before you set a repeat in the To-do page, otherwise the old script ignores it.
+
 ## Updating to 3.2 (To-do tool), about 2 min
 
 1. Open the ledger Sheet, then **Extensions > Apps Script**.

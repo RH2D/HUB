@@ -272,3 +272,20 @@ textarea.ttl{font-size:1.05rem;font-weight:500}
 .ptop .ib{color:inherit;opacity:.65}.ptop .ib:hover{opacity:1}
 .ptop .ib svg{width:15px;height:15px}
 @media (max-width:560px){.tsteps{margin-left:34px}}
+
+/* repeating tasks */
+.chip.rep{font-weight:500}
+.repeat{display:flex;flex-direction:column;gap:6px}
+.rrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rrow select{flex:1 1 200px;width:auto!important}
+.days-in{width:70px!important;flex:none}
+.rnext{margin:0}
+
+/* opened task: details and note */
+.tinfo{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 16px;margin:8px 0 0 34px;font-size:.85rem}
+.ti{display:flex;gap:8px;min-width:0}
+.tk{opacity:.65;flex:none;min-width:72px}
+.tnote{flex-basis:100%;margin:8px 0 0 34px;padding:8px 10px;border-radius:8px;background:var(--ov2);white-space:pre-wrap;font-size:.9rem;overflow-wrap:anywhere}
+.tinted .tnote{background:var(--ov)}
+.task[data-open] .tmain{}
+.chip.hasnote::before{content:"✎ "}

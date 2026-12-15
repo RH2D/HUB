@@ -1,6 +1,6 @@
 /**
  * @OnlyCurrentDoc
- * RH3D Ledger: Apps Script backend for the RH3D Hub (version 3.2, 2026-12-14).
+ * RH3D Ledger: Apps Script backend for the RH3D Hub (version 3.3, 2026-12-15).
  * Stores income, expenses, events, audience snapshots, the plan, settings, income sources and
  * expense categories (Labels tab) and the hub's favourite links (Links tab) in this Google Sheet.
  *
@@ -15,6 +15,8 @@
  * area, project, priority, due, note, steps, status, chair, sort, created). A task's `date` is the day
  * you plan to do it, so it shows on the Dashboard and the desk display like any other task. A task with
  * no date stays in the to-do list only. API: todoLoad, todoSave, todoDone, todoDelete, todoImport.
+ *
+ * 3.3: repeating tasks (Plan column `repeat`). Ticking one, anywhere, keeps a finished copy and moves it to its next time.
  *
  * This project has two files: Auth.gs (the shared sign-in check, same in every tool) and this one.
  * The ledger page in the hub signs you in with Google; every request is checked by Auth.gs first.
@@ -37,9 +39,9 @@ var SHEETS = {
   // date: a task's do date, a goal's week (Monday), a milestone's due date. The columns after done_at
   // belong to the To-do tool: area and project hold ids of area/project rows, priority 0-4 (0 = U urgent), due = deadline,
   // steps = JSON list of {t, d}, status '' or 'waiting' (for an area: its colour c0-c9), chair = a sit-and-think task,
-  // sort = order of areas.
+  // sort = order of areas. repeat (3.3) = JSON {every: day|workday|week|month, day, lead}: see repeat_ below.
   Plan:     ['id', 'kind', 'text', 'date', 'done', 'done_at',
-             'area', 'project', 'priority', 'due', 'note', 'steps', 'status', 'chair', 'sort', 'created'],
+             'area', 'project', 'priority', 'due', 'note', 'steps', 'status', 'chair', 'sort', 'created', 'repeat'],
   Settings: ['key', 'value'],
   // Income sources (kind income) and expense categories (kind expense), in the order shown.
   // color: c1…c12 (the page's palette, adapts to dark mode) or #rrggbb. steady: counts as steady income.
@@ -48,7 +50,7 @@ var SHEETS = {
   Links:    ['id', 'name', 'url', 'source_id', 'section']
 };
 // Columns kept as plain text so Sheets does not turn dates and months into Date values.
-var TEXT_COLS = { Entries: ['id', 'date', 'period_start', 'source_id'], Events: ['id', 'date'], Audience: ['month'], Plan: ['id', 'date', 'area', 'project', 'due', 'steps'],
+var TEXT_COLS = { Entries: ['id', 'date', 'period_start', 'source_id'], Events: ['id', 'date'], Audience: ['month'], Plan: ['id', 'date', 'area', 'project', 'due', 'steps', 'repeat'],
                   Settings: ['key', 'value'], Labels: ['id', 'color'], Links: ['id', 'url', 'source_id'] };
 
 var DEFAULT_SETTINGS = {
@@ -579,9 +581,73 @@ function setPlanDone(id, done) {
     var row = findRow_('Plan', 'id', String(id));
     if (row < 0 && /^row\d+$/.test(id)) row = parseInt(String(id).slice(3), 10);
     if (row < 2) throw new Error('That item is gone. Reload.');
-    SpreadsheetApp.getActive().getSheetByName('Plan').getRange(row, 5, 1, 2).setValues([[!!done, done ? now_() : '']]);
+    var sh = SpreadsheetApp.getActive().getSheetByName('Plan');
+    // A repeating task: keep a finished copy (for the done counts and the review) and move the task to its next time.
+    // Works the same from the To-do page, the Dashboard, the Ledger and the desk display.
+    if (done) {
+      var vals = sh.getRange(row, 1, 1, SHEETS.Plan.length).getValues()[0];
+      var c = function (k) { return SHEETS.Plan.indexOf(k); };
+      var rep = repeat_(vals[c('repeat')]);
+      if (rep) {
+        var copy = vals.slice();
+        copy[c('id')] = newId_(); copy[c('done')] = true; copy[c('done_at')] = now_(); copy[c('repeat')] = '';
+        copy[c('date')] = str_(vals[c('date')]); copy[c('due')] = str_(vals[c('due')]);
+        copy[c('steps')] = String(vals[c('steps')] || '');
+        sh.appendRow(copy);
+        var t = today_(), cur = str_(vals[c('due')]);
+        var next = nextDue_(rep, cur && cur > t ? cur : t);
+        var steps = steps_(vals[c('steps')]).map(function (x) { return { t: x.t, d: false }; });   // steps start fresh
+        sh.getRange(row, c('date') + 1, 1, 3).setValues([[showDate_(rep, next), false, '']]);
+        sh.getRange(row, c('due') + 1).setValue(next);
+        sh.getRange(row, c('steps') + 1).setValue(steps.length ? JSON.stringify(steps) : '');
+        return true;
+      }
+    }
+    sh.getRange(row, 5, 1, 2).setValues([[!!done, done ? now_() : '']]);
     return true;
   });
+}
+
+/* ---------- repeating tasks (3.3) ----------
+ * repeat = {every: 'day' | 'workday' (Mon-Fri) | 'week' | 'month', day, lead}
+ *   day:  for week 0-6 (Mon-Sun), for month 1-31 (31 = the last day of a shorter month)
+ *   lead: 'start' = the task shows from the start of the period (that day, Monday, the 1st), or a number of days before.
+ * The task's `due` is the next time it has to be done, its `date` is the day it shows up. */
+function repeat_(v) {
+  var r; try { r = typeof v === 'object' && v ? v : JSON.parse(String(v || 'null')); } catch (e) { return null; }
+  if (!r || ['day', 'workday', 'week', 'month'].indexOf(r.every) < 0) return null;
+  var day = parseInt(r.day, 10);
+  if (r.every === 'week') day = day >= 0 && day <= 6 ? day : 0;
+  else if (r.every === 'month') day = day >= 1 && day <= 31 ? day : 1;
+  else day = 0;
+  var lead = r.lead === 'start' ? 'start' : Math.max(0, Math.min(60, parseInt(r.lead, 10) || 0));
+  return { every: r.every, day: day, lead: lead };
+}
+function dow_(iso) { return (new Date(iso + 'T12:00:00Z').getUTCDay() + 6) % 7; }
+function monthDay_(y, m, day) {   // m 0-11; the day is clamped to the month's length
+  var last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(day, last), 12)).toISOString().slice(0, 10);
+}
+/** The first time after `after` (yyyy-MM-dd). */
+function nextDue_(r, after) {
+  if (r.every === 'month') {
+    var d = new Date(after + 'T12:00:00Z'), y = d.getUTCFullYear(), m = d.getUTCMonth();
+    for (var i = 0; i < 3; i++) { var x = monthDay_(y, m + i, r.day); if (x > after) return x; }
+  }
+  for (var n = 1; n <= 8; n++) {
+    var c = addDays_(after, n), w = dow_(c);
+    if (r.every === 'day' || (r.every === 'workday' && w < 5) || (r.every === 'week' && w === r.day)) return c;
+  }
+  return addDays_(after, 1);
+}
+/** The first time on or after `from`. */
+function firstDue_(r, from) { return nextDue_(r, addDays_(from, -1)); }
+/** The day a task due on `due` shows up. */
+function showDate_(r, due) {
+  if (r.lead !== 'start') return addDays_(due, -r.lead);
+  if (r.every === 'week') return weekStart_(due);
+  if (r.every === 'month') return due.slice(0, 8) + '01';
+  return due;
 }
 
 /* ---------- hub To-do tool (3.2) ---------- */
@@ -601,7 +667,8 @@ function todoRows_() {
              area: str_(r.area), project: str_(r.project), priority: prio_(r.priority), due: str_(r.due),
              note: str_(r.note), steps: steps_(r.steps), status: str_(r.status) === 'waiting' ? 'waiting' : '',
              color: /^c\d$/.test(str_(r.status)) ? str_(r.status) : '',
-             chair: bool_(r.chair), sort: num_(r.sort) || 0, created: str_(r.created, 'yyyy-MM-dd HH:mm'), _row: r._row };
+             chair: bool_(r.chair), sort: num_(r.sort) || 0, created: str_(r.created, 'yyyy-MM-dd HH:mm'),
+             repeat: repeat_(r.repeat), _row: r._row };
   });
 }
 
@@ -634,6 +701,8 @@ function todoValues_(it, old) {
   var date = kind === 'task' ? String(it.date || '') : '', due = kind === 'area' ? '' : String(it.due || '');
   if (date) checkDate_(date);
   if (due) checkDate_(due);
+  var rep = kind === 'task' ? repeat_(JSON.stringify(it.repeat || null)) : null;
+  if (rep && !due) { due = firstDue_(rep, today_()); date = showDate_(rep, due); }
   var done = !!it.done;
   var doneAt = done ? (old && old.done ? old.doneAt : now_()) : '';
   var steps = kind === 'task' ? JSON.stringify(steps_(JSON.stringify(it.steps || []))) : '';
@@ -642,7 +711,8 @@ function todoValues_(it, old) {
           kind === 'area' ? '' : prio_(it.priority), due, String(it.note || ''), steps === '[]' ? '' : steps,
           kind === 'task' ? (it.status === 'waiting' ? 'waiting' : '') : kind === 'area' && /^c\d$/.test(String(it.color || '')) ? it.color : '',
           kind === 'task' && !!it.chair,
-          kind === 'area' ? (Number(it.sort) || 0) : '', old ? old.created : now_()];
+          kind === 'area' ? (Number(it.sort) || 0) : '', old ? old.created : now_(),
+          rep ? JSON.stringify(rep) : ''];
 }
 
 /** Adds or changes an area, project or task. Returns its id. */

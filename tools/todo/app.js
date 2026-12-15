@@ -79,6 +79,38 @@
   function tasksWhere(f) { return D.tasks.filter(f).sort(cmpTask); }
   function projTasks(pid) { return D.tasks.filter(function (t) { return t.project === pid; }); }
   function nextAction(pid) { return tasksWhere(function (t) { return t.project === pid && open(t) && t.status !== "waiting"; })[0] || null; }
+  /* Repeating tasks: same rules as the Ledger script (repeat_, nextDue_, showDate_). */
+  var EVERY = { day: "Every day", workday: "Every workday", week: "Every week", month: "Every month" };
+  function nextDue(r, after) {
+    if (r.every === "month") {
+      var d = new Date(after + "T12:00:00Z"), y = d.getUTCFullYear(), m = d.getUTCMonth();
+      for (var i = 0; i < 3; i++) {
+        var last = new Date(Date.UTC(y, m + i + 1, 0)).getUTCDate();
+        var x = new Date(Date.UTC(y, m + i, Math.min(r.day, last), 12)).toISOString().slice(0, 10);
+        if (x > after) return x;
+      }
+    }
+    for (var n = 1; n <= 8; n++) {
+      var c = addDays(after, n), w = dow(c);
+      if (r.every === "day" || (r.every === "workday" && w < 5) || (r.every === "week" && w === r.day)) return c;
+    }
+    return addDays(after, 1);
+  }
+  function showDate(r, due) {
+    if (r.lead !== "start") return addDays(due, -r.lead);
+    if (r.every === "week") return addDays(due, -dow(due));
+    if (r.every === "month") return due.slice(0, 8) + "01";
+    return due;
+  }
+  function ordinal(n) { return n === 31 ? "last day" : n + ([, "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th"); }
+  function repeatText(r) {
+    if (!r) return "";
+    return r.every === "week" ? "Every " + ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][r.day]
+      : r.every === "month" ? "Monthly, " + ordinal(r.day) : EVERY[r.every];
+  }
+  // A repeating task is "on" from its show date until its due date; after that it is overdue and counts as urgent.
+  function isActiveRepeat(t) { return open(t) && t.repeat && t.date && t.date <= today() && (!t.due || t.due >= today()); }
+  function isUrgent(t) { return open(t) && (t.priority === 0 || (t.repeat && t.due && t.due < today())); }
   function isLate(t) { return open(t) && ((t.date && t.date < today()) || (t.due && t.due < today())); }
 
   /* ---------- saving: changes show at once, calls run one after another ---------- */
@@ -98,7 +130,7 @@
   function payload(it) {
     var o = { id: /^tmp/.test(it.id) ? undefined : it.id, kind: it.kind, text: it.text, area: it.area || "", priority: it.priority,
               due: it.due || "", note: it.note || "", done: !!it.done };
-    if (it.kind === "task") { o.project = it.project || ""; o.date = it.date || ""; o.steps = it.steps || []; o.status = it.status || ""; o.chair = !!it.chair; }
+    if (it.kind === "task") { o.project = it.project || ""; o.date = it.date || ""; o.steps = it.steps || []; o.status = it.status || ""; o.chair = !!it.chair; o.repeat = it.repeat || null; }
     if (it.kind === "area") { o.sort = it.sort; o.color = it.color || ""; }
     return o;
   }
@@ -130,6 +162,18 @@
   function setDone(t, done) {
     contrib(t, -1); t.done = done; t.doneAt = done ? nowStamp() : ""; contrib(t, 1);
     var id = t;
+    if (done && t.repeat) {
+      // Same as the script: a finished copy stays, the task moves to its next time with fresh steps.
+      var copy = Object.assign({}, t, { id: "tmpdone" + (++tmpN), repeat: null });
+      D.tasks.push(copy); contrib(copy, 1); contrib(t, -1);
+      var next = nextDue(t.repeat, t.due && t.due > today() ? t.due : today());
+      Object.assign(t, { done: false, doneAt: "", due: next, date: showDate(t.repeat, next),
+                         steps: (t.steps || []).map(function (x) { return { t: x.t, d: false }; }) });
+      contrib(t, 1);
+      enqueue(function () { return api.call("todoDone", id.id, true).then(function () { return load(true); }); });
+      say("Done. Next time: " + fmt(next) + ".");
+      render(); return;
+    }
     enqueue(function () { return api.call("todoDone", id.id, done); });
     render();
   }
@@ -187,29 +231,33 @@
     chk.setAttribute("role", "checkbox"); chk.setAttribute("aria-checked", String(!!t.done));
     var main = el("div", "tmain");
     main.tabIndex = 0;
-    var hasSteps = !!(t.steps && t.steps.length), isOpen = hasSteps && expanded[t.id];
-    // A block with steps opens and closes like a Keep note; one without steps opens the editor.
-    var act = function () { if (hasSteps) toggleOpen(t.id); else editTask(t); };
+    var hasSteps = !!(t.steps && t.steps.length), isOpen = !!expanded[t.id];
+    // Every block opens and closes like a Keep note (details, note, steps); the pencil opens the editor.
+    var act = function () { toggleOpen(t.id); };
     main.onclick = act;
     main.onkeydown = function (e) { if (e.key === "Enter") act(); };
-    if (hasSteps) main.setAttribute("aria-expanded", String(!!isOpen));
+    main.setAttribute("aria-expanded", String(isOpen));
     main.append(el("div", "ttext", t.text));
     var meta = el("div", "tmeta");
     if (t.priority === 0 && !t.done) meta.append(chip("urg", "U Urgent"));
+    else if (isUrgent(t)) meta.append(chip("urg", "Overdue"));
+    if (t.repeat && !t.done) meta.append(chip("rep", "↻ " + repeatText(t.repeat)));
     if (t.priority === 1 && !t.done) meta.append(chip("pri", "P1"));
     if (t.priority >= 3 && !t.done) meta.append(chip("lo", "P" + t.priority + " " + PRIO[t.priority]));
     if (!opts.noCrumb) { var c = crumb(t); if (c) meta.append(c); }
-    if (t.date && !opts.noDate && !t.done) meta.append(chip(t.date < today() ? "bad" : "", "Do " + rel(t.date)));
+    if (t.date && !opts.noDate && !t.done && !isActiveRepeat(t) && !isUrgent(t))
+      meta.append(chip(t.date < today() ? "bad" : "", (t.repeat ? "Shows " : "Do ") + rel(t.date)));
     if (t.due && !t.done) {
       var n = daysBetween(today(), t.due);
       meta.append(chip(n < 0 ? "bad" : n <= 3 ? "warn" : "", (n < 0 ? "Was due " : "Due ") + rel(t.due), "Deadline " + fmt(t.due)));
     }
     if (t.steps && t.steps.length) {
       var dn = t.steps.filter(function (s) { return s.d; }).length;
-      meta.append(chip("steps", (isOpen ? "▴ " : "▾ ") + dn + "/" + t.steps.length + " steps"));
+      meta.append(chip("steps", dn + "/" + t.steps.length + " steps"));
     }
     if (t.status === "waiting") meta.append(chip("wait", "Waiting"));
     if (t.chair) meta.append(chip("chair", "Chair", "A thinking task for the comfy chair"));
+    if (t.note && !isOpen) meta.append(chip("hasnote", "Note"));
     if (t.done && t.doneAt) meta.append(chip("", "Done " + rel(t.doneAt.slice(0, 10))));
     if (meta.childNodes.length) main.append(meta);
     row.append(chk, main);
@@ -221,6 +269,27 @@
       row.append(w);
     }
     if (isOpen) {
+      var info = el("div", "tinfo");
+      var add = function (k, v) { if (!v) return; var d = el("div", "ti"); d.append(el("span", "tk", k), el("span", null, v)); info.append(d); };
+      var a = areaOf(t.area), pj = projOf(t.project);
+      add("Where", pj ? (a ? a.text + " › " : "") + pj.text : a ? a.text : "Inbox");
+      add("Priority", plabel(t.priority) + " " + PRIO[t.priority]);
+      if (t.repeat) {
+        add("Repeat", repeatText(t.repeat));
+        if (t.due) add(t.done ? "Was due" : "Next due", fmt(t.due) + (t.done ? "" : " (" + rel(t.due) + ")"));
+        if (t.date && t.date !== t.due && !t.done) add("Shows from", fmt(t.date));
+      } else {
+        if (t.date) add("Do on", fmt(t.date) + " (" + rel(t.date) + ")");
+        if (t.due) add("Deadline", fmt(t.due) + " (" + rel(t.due) + ")");
+      }
+      if (t.status === "waiting") add("Status", "Waiting on someone");
+      if (t.chair) add("Chair", "A thinking task, away from the PC");
+      if (t.done && t.doneAt) add("Done", fmt(t.doneAt.slice(0, 10)) + " " + t.doneAt.slice(11));
+      if (t.created) add("Added", fmt(t.created.slice(0, 10)));
+      row.append(info);
+      if (t.note) row.append(el("div", "tnote", t.note));
+    }
+    if (isOpen && hasSteps) {
       var sb = el("div", "tsteps");
       t.steps.forEach(function (st, i) {
         var l = el("label", "tstep" + (st.d ? " done" : ""));
@@ -305,12 +374,12 @@
 
   function vFocus(v) {
     var t0 = today(), we = weekEnd();
-    var urgent = tasksWhere(function (t) { return open(t) && t.priority === 0; });
-    var notWaiting = function (t) { return open(t) && t.status !== "waiting" && t.priority !== 0; };
-    var late = tasksWhere(function (t) { return notWaiting(t) && t.date && t.date < t0; });
-    var todays = tasksWhere(function (t) { return notWaiting(t) && t.date === t0; });
+    var urgent = tasksWhere(isUrgent);
+    var notWaiting = function (t) { return open(t) && t.status !== "waiting" && !isUrgent(t); };
+    var late = tasksWhere(function (t) { return notWaiting(t) && t.date && t.date < t0 && !isActiveRepeat(t); });
+    var todays = tasksWhere(function (t) { return notWaiting(t) && (t.date === t0 || isActiveRepeat(t)); });
     var week = tasksWhere(function (t) { return notWaiting(t) && t.date > t0 && t.date <= we; });
-    var soon = tasksWhere(function (t) { return notWaiting(t) && t.due && (!t.date || t.date > we) && daysBetween(t0, t.due) <= 14; })
+    var soon = tasksWhere(function (t) { return notWaiting(t) && !t.repeat && t.due && (!t.date || t.date > we) && daysBetween(t0, t.due) <= 14; })
       .sort(function (a, b) { return a.due < b.due ? -1 : 1; });
     var waiting = tasksWhere(function (t) { return open(t) && t.status === "waiting"; });
     var doneToday = D.tasks.filter(function (t) { return t.done && (t.doneAt || "").slice(0, 10) === t0; });
@@ -686,7 +755,7 @@
       s2.append(ul);
     }
 
-    var late = tasksWhere(function (t) { return open(t) && t.date && t.date < t0; });
+    var late = tasksWhere(function (t) { return open(t) && t.date && t.date < t0 && !t.repeat; });
     step("Leftovers", late.length ? "Give each a new day, no date, or open it and delete it." : "No leftovers. ✓", late.length ? list(late) : null);
 
     var planned = {};
@@ -804,6 +873,44 @@
     });
   }
 
+  function repeatEditor(cur, onToggle) {
+    var box = el("div", "repeat");
+    var every = el("select");
+    [["", "Does not repeat"], ["day", "Every day"], ["workday", "Every workday (Mon–Fri)"], ["week", "Every week"], ["month", "Every month"]]
+      .forEach(function (o) { every.append(new Option(o[1], o[0])); });
+    var wday = el("select"); ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].forEach(function (d, i) { wday.append(new Option("on " + d, i)); });
+    var mday = el("select"); for (var i = 1; i <= 31; i++) mday.append(new Option("on the " + ordinal(i), i));
+    var lead = el("select");
+    lead.append(new Option("Show it from the start of the period", "start"), new Option("Show it some days before", "days"));
+    var days = el("input"); days.type = "number"; days.min = 0; days.max = 60; days.className = "days-in";
+    var daysLbl = el("span", "muted small", "days before (0 = on the day)");
+    var next = el("p", "muted small rnext");
+    var r = cur || {};
+    every.value = r.every || ""; wday.value = r.every === "week" ? r.day : dow(today()); mday.value = r.every === "month" ? r.day : +today().slice(8);
+    lead.value = r.lead == null || r.lead === "start" ? "start" : "days"; days.value = typeof r.lead === "number" ? r.lead : 3;
+    var row2 = el("div", "rrow"); row2.append(wday, mday);
+    var row3 = el("div", "rrow"); row3.append(lead, days, daysLbl);
+    function read() {
+      if (!every.value) return null;
+      return { every: every.value, day: every.value === "week" ? +wday.value : every.value === "month" ? +mday.value : 0,
+               lead: lead.value === "start" ? "start" : Math.max(0, Math.min(60, parseInt(days.value, 10) || 0)) };
+    }
+    function update() {
+      var on = !!every.value;
+      wday.hidden = every.value !== "week"; mday.hidden = every.value !== "month"; row2.hidden = !(every.value === "week" || every.value === "month");
+      row3.hidden = !on; days.hidden = daysLbl.hidden = lead.value !== "days";
+      var x = read();
+      if (x) { var d = nextDue(x, addDays(today(), -1)), s = showDate(x, d); next.textContent = "First time: " + fmt(d) + (s !== d ? ", shows from " + fmt(s) : "") + ". Overdue counts as urgent."; }
+      next.hidden = !on;
+      onToggle(on);
+    }
+    [every, wday, mday, lead, days].forEach(function (e) { e.onchange = e.oninput = update; });
+    box.append(every, row2, row3, next);
+    update();
+    box.read = read;
+    return box;
+  }
+
   function editTask(t, defaults) {
     var isNew = !t;
     t = t || Object.assign({ kind: "task", text: "", area: "", project: "", priority: 2, date: "", due: "", note: "", steps: [], status: "", chair: false }, defaults || {});
@@ -816,6 +923,10 @@
       var dd = dateInput(t.date, [["Today", today()], ["Tomorrow", addDays(today(), 1)], ["Next Mon", nextMonday()]]);
       b.append(field("Do on", dd));
       var du = dateInput(t.due); b.append(field("Deadline", du));
+      var dateFields = [dd.parentNode, du.parentNode];
+      var rep = repeatEditor(t.repeat, function (on) { dateFields.forEach(function (f) { f.hidden = on; }); });
+      b.append(field("Repeat", rep));
+      dateFields.forEach(function (f) { f.hidden = !!t.repeat; });
       var wait = toggle("Waiting on someone", t.status === "waiting");
       var chair = toggle("Chair task", t.chair, "thinking or planning, away from the PC");
       var tg = el("div", "togs"); tg.append(wait, chair); b.append(tg);
@@ -854,6 +965,14 @@
         var f = { text: text.value.trim(), area: w.area, project: w.project, priority: pr.value, date: dd.input.value, due: du.input.value,
                   status: wait.input.checked ? "waiting" : "", chair: chair.input.checked, note: note.value.trim(),
                   steps: steps.filter(function (s) { return s.t.trim(); }) };
+        var r = rep.read();
+        f.repeat = r;
+        if (r) {
+          // New or changed repeat: start from the first time from today on. Unchanged: keep the current one.
+          if (!t.due || JSON.stringify(r) !== JSON.stringify(t.repeat || null)) {
+            f.due = nextDue(r, addDays(today(), -1)); f.date = showDate(r, f.due);
+          } else { f.due = t.due; f.date = showDate(r, t.due); }
+        }
         closeDrawer();
         if (isNew) { Object.assign(t, f); addItem(t); render(); } else change(t, f);
       });
