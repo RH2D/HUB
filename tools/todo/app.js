@@ -15,6 +15,10 @@
   var D = null;                     // data from todoLoad
   var view = { name: "focus", id: "" };
   var showParked = false;
+  var expanded = {};               // ids of task blocks and project cards that are open (Keep style)
+  function toggleOpen(id) { if (expanded[id]) delete expanded[id]; else expanded[id] = 1; render(); }
+  var PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.33-2.33a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>';
+  var OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v8H3V5z"/></svg>';
 
   /* ---------- small helpers ---------- */
 
@@ -183,8 +187,12 @@
     chk.setAttribute("role", "checkbox"); chk.setAttribute("aria-checked", String(!!t.done));
     var main = el("div", "tmain");
     main.tabIndex = 0;
-    main.onclick = function () { editTask(t); };
-    main.onkeydown = function (e) { if (e.key === "Enter") editTask(t); };
+    var hasSteps = !!(t.steps && t.steps.length), isOpen = hasSteps && expanded[t.id];
+    // A block with steps opens and closes like a Keep note; one without steps opens the editor.
+    var act = function () { if (hasSteps) toggleOpen(t.id); else editTask(t); };
+    main.onclick = act;
+    main.onkeydown = function (e) { if (e.key === "Enter") act(); };
+    if (hasSteps) main.setAttribute("aria-expanded", String(!!isOpen));
     main.append(el("div", "ttext", t.text));
     var meta = el("div", "tmeta");
     if (t.priority === 0 && !t.done) meta.append(chip("urg", "U Urgent"));
@@ -198,17 +206,32 @@
     }
     if (t.steps && t.steps.length) {
       var dn = t.steps.filter(function (s) { return s.d; }).length;
-      meta.append(chip("", dn + "/" + t.steps.length + " steps"));
+      meta.append(chip("steps", (isOpen ? "▴ " : "▾ ") + dn + "/" + t.steps.length + " steps"));
     }
     if (t.status === "waiting") meta.append(chip("wait", "Waiting"));
     if (t.chair) meta.append(chip("chair", "Chair", "A thinking task for the comfy chair"));
     if (t.done && t.doneAt) meta.append(chip("", "Done " + rel(t.doneAt.slice(0, 10))));
     if (meta.childNodes.length) main.append(meta);
     row.append(chk, main);
+    var ed = btn("ib edit", "", function () { editTask(t); }, "Edit");
+    ed.innerHTML = PENCIL; row.append(ed);
     if (!t.done) {
       var w = btn("ib when", "", function (e) { whenMenu(t, e.currentTarget); }, "When will you do it?");
       w.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v18H4V4h3zm-1 8v10h12V10zm0-4v2h12V6z"/></svg>';
       row.append(w);
+    }
+    if (isOpen) {
+      var sb = el("div", "tsteps");
+      t.steps.forEach(function (st, i) {
+        var l = el("label", "tstep" + (st.d ? " done" : ""));
+        var c = el("input"); c.type = "checkbox"; c.checked = st.d;
+        c.onchange = function () {
+          var steps = t.steps.map(function (x, j) { return { t: x.t, d: j === i ? c.checked : x.d }; });
+          change(t, { steps: steps });
+        };
+        l.append(c, el("span", null, st.t)); sb.append(l);
+      });
+      row.append(sb);
     }
     return row;
   }
@@ -327,23 +350,54 @@
   function projCard(p) {
     var c = tint(el("div", "proj" + (p.done ? " finished" : "")), p.area);
     c.tabIndex = 0;
-    c.onclick = function () { location.hash = "#p/" + p.id; };
-    c.onkeydown = function (e) { if (e.key === "Enter") location.hash = "#p/" + p.id; };
+    var isOpen = !!expanded[p.id];
+    // Click opens the card in place (its tasks with checkboxes); the buttons go to the project page or edit it.
+    c.onclick = function (e) { if (!e.target.closest("button, input, label")) toggleOpen(p.id); };
+    c.onkeydown = function (e) { if (e.key === "Enter" && e.target === c) toggleOpen(p.id); };
+    c.setAttribute("aria-expanded", String(isOpen));
     var top = el("div", "ptop");
-    top.append(el("span", "pname", p.text));
+    top.append(el("span", "pname", (isOpen ? "▴ " : "▾ ") + p.text));
     if (p.priority <= 1 && !p.done) top.append(chip(p.priority ? "pri" : "urg", plabel(p.priority)));
     if (p.due && !p.done) { var n = daysBetween(today(), p.due); top.append(chip(n < 0 ? "bad" : n <= 7 ? "warn" : "", "Due " + rel(p.due))); }
     if (p.done) top.append(chip("good", "Finished"));
+    var go = btn("ib sm", "", function () { location.hash = "#p/" + p.id; }, "Open project page"); go.innerHTML = OPEN;
+    var pe = btn("ib sm", "", function () { editProject(p); }, "Edit project"); pe.innerHTML = PENCIL;
+    top.append(go, pe);
     c.append(top);
     var cnt = D.counts[p.id] || [0, 0];
     var bar = el("div", "pbar"); var fill = el("i"); fill.style.width = (cnt[1] ? Math.round(cnt[0] / cnt[1] * 100) : 0) + "%";
     bar.append(fill);
     var prog = el("div", "pprog"); prog.append(bar, el("span", null, cnt[0] + "/" + cnt[1]));
     c.append(prog);
-    if (!p.done) {
+    if (isOpen) {
+      var tl = el("div", "ptasks");
+      var ts = tasksWhere(function (t) { return t.project === p.id && open(t) && (showParked || t.priority !== 4); });
+      ts.forEach(function (t) {
+        var l = el("label", "tstep");
+        var cb = el("input"); cb.type = "checkbox";
+        cb.onchange = function () { setDone(t, true); };
+        var tx = el("span", null, t.text);
+        if (t.priority === 0) tx.prepend(el("b", "pu", "U "));
+        l.append(cb, tx);
+        var ed = btn("ib sm", "", function () { editTask(t); }, "Edit task"); ed.innerHTML = PENCIL;
+        var r = el("div", "ptask"); r.append(l, ed); tl.append(r);
+      });
+      if (!ts.length) tl.append(el("p", "empty", "No open tasks."));
+      var add = el("input", "padd"); add.placeholder = "Add a task (Enter)";
+      add.onkeydown = function (e) {
+        if (e.key === "Enter" && add.value.trim()) {
+          var q = parseQuick(add.value.trim());
+          addItem({ kind: "task", text: q.text, priority: q.priority, area: p.area, project: p.id, date: "", due: "", note: "" });
+          render(); var n = document.querySelector('[data-pid="' + p.id + '"] .padd'); if (n) n.focus();
+        }
+      };
+      tl.append(add);
+      c.append(tl);
+    } else if (!p.done) {
       var na = nextAction(p.id);
       c.append(el("div", "pnext" + (na ? "" : " none"), na ? "Next: " + na.text : "No next step yet"));
     }
+    c.dataset.pid = p.id;
     return c;
   }
 
@@ -379,7 +433,7 @@
       h.append(name);
       var allOpen = D.tasks.filter(function (t) { return a.id && t.area === a.id && open(t); }).length;
       h.append(el("span", "acount", allOpen + " open"));
-      if (a.id) h.append(btn("ib sm", "✎", function () { editArea(a); }, "Edit area"));
+      if (a.id) { var ae = btn("ib sm", "", function () { editArea(a); }, "Edit area"); ae.innerHTML = PENCIL; h.append(ae); }
       card.append(h);
       projs.forEach(function (p) { card.append(projCard(p)); });
       if (loose.length) {

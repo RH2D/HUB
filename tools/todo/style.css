@@ -254,3 +254,21 @@ textarea.ttl{font-size:1.05rem;font-weight:500}
 .pp.p0{color:var(--p0);font-weight:700}
 .sec.urgent h2{color:var(--p0)}
 .sec.urgent .task{box-shadow:0 0 0 2px var(--p0)}
+
+/* Keep-style opening: steps inside a task block, tasks inside a project card */
+.task{flex-wrap:wrap}
+.task .edit{margin:-3px -6px 0 0}
+.tsteps,.ptasks{flex-basis:100%;display:flex;flex-direction:column;gap:2px;margin:4px 0 0 34px}
+.ptasks{margin:8px 0 0}
+.tstep{display:flex;align-items:flex-start;gap:8px;padding:3px 0;cursor:pointer;font-size:.93rem;flex:1;min-width:0}
+.tstep input{width:17px;height:17px;margin:2px 0 0;flex:none;accent-color:var(--ink)}
+.tstep.done span{text-decoration:line-through;opacity:.6}
+.ptask{display:flex;align-items:flex-start;gap:4px}
+.ptask .ib{opacity:.55}.ptask:hover .ib{opacity:1}
+.pu{color:var(--p0)}
+.padd{margin-top:4px;padding:6px 8px;border-radius:8px;border:1px solid transparent;background:var(--ov);font-size:.88rem;width:100%}
+.padd:focus{outline:none;border-color:currentColor}
+.chip.steps{cursor:pointer}
+.ptop .ib{color:inherit;opacity:.65}.ptop .ib:hover{opacity:1}
+.ptop .ib svg{width:15px;height:15px}
+@media (max-width:560px){.tsteps{margin-left:34px}}
