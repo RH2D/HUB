@@ -289,3 +289,8 @@ textarea.ttl{font-size:1.05rem;font-weight:500}
 .tinted .tnote{background:var(--ov)}
 .task[data-open] .tmain{}
 .chip.hasnote::before{content:"✎ "}
+
+/* opened task sections: note, steps and details as separate blocks */
+.task .tsteps{margin:8px 0 0 34px;padding:6px 10px;border-radius:8px;background:var(--ov2)}
+.tinted .tsteps{background:var(--ov)}
+.tinfo{margin-top:10px}

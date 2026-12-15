@@ -286,7 +286,6 @@
       if (t.chair) add("Chair", "A thinking task, away from the PC");
       if (t.done && t.doneAt) add("Done", fmt(t.doneAt.slice(0, 10)) + " " + t.doneAt.slice(11));
       if (t.created) add("Added", fmt(t.created.slice(0, 10)));
-      row.append(info);
       if (t.note) row.append(el("div", "tnote", t.note));
     }
     if (isOpen && hasSteps) {
@@ -302,6 +301,7 @@
       });
       row.append(sb);
     }
+    if (isOpen) row.append(info);   // order when open: note, steps, then the details
     return row;
   }
 
