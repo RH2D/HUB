@@ -72,6 +72,7 @@
   function inInbox(t) { return !t.area && !t.project && !t.date; }   // a dated task without a home is planned already
   function cmpTask(a, b) {
     if (a.priority !== b.priority) return a.priority - b.priority;
+    var as = a.sort || 1e9, bs = b.sort || 1e9; if (as !== bs) return as - bs;   // your own order (drag and drop)
     var ad = a.date || "9999", bd = b.date || "9999"; if (ad !== bd) return ad < bd ? -1 : 1;
     var au = a.due || "9999", bu = b.due || "9999"; if (au !== bu) return au < bu ? -1 : 1;
     return (a.created || "") < (b.created || "") ? -1 : 1;
@@ -132,6 +133,7 @@
               due: it.due || "", note: it.note || "", done: !!it.done };
     if (it.kind === "task") { o.project = it.project || ""; o.date = it.date || ""; o.steps = it.steps || []; o.status = it.status || ""; o.chair = !!it.chair; o.repeat = it.repeat || null; }
     if (it.kind === "area") { o.sort = it.sort; o.color = it.color || ""; }
+    if (it.kind === "task" && it.sort) o.sort = it.sort;
     return o;
   }
   // A task counts toward its project's progress bar. Call with -1 before a change and +1 after it.
@@ -233,7 +235,7 @@
     main.tabIndex = 0;
     var hasSteps = !!(t.steps && t.steps.length), isOpen = !!expanded[t.id];
     // Every block opens and closes like a Keep note (details, note, steps); the pencil opens the editor.
-    var act = function () { toggleOpen(t.id); };
+    var act = function () { if (!suppressClick) toggleOpen(t.id); };
     main.onclick = act;
     main.onkeydown = function (e) { if (e.key === "Enter") act(); };
     main.setAttribute("aria-expanded", String(isOpen));
@@ -309,7 +311,77 @@
     var box = el("div", "list");
     tasks.forEach(function (t) { box.append(taskRow(t, opts)); });
     if (!tasks.length && empty) box.append(el("p", "empty", empty));
+    if (tasks.length > 1) draggable(box, tasks);
     return box;
+  }
+
+  /* ---------- reorder: hold a task, then drag it ---------- */
+
+  var suppressClick = false;
+  function draggable(box, tasks) {
+    box.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || e.target.closest("button, input, select, textarea, label, a")) return;
+      var row = e.target.closest(".task"); if (!row || row.parentNode !== box) return;
+      var sx = e.clientX, sy = e.clientY, timer, drag = null, pid = e.pointerId;
+      function cancel() { clearTimeout(timer); document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", up); }
+      function start() {
+        var r = row.getBoundingClientRect();
+        drag = { dy: sy - r.top, ph: el("div", "task-ph") };
+        drag.ph.style.height = r.height + "px";
+        row.after(drag.ph);
+        row.classList.add("dragging");
+        row.style.width = r.width + "px"; row.style.left = r.left + "px"; row.style.top = r.top + "px";
+        if (navigator.vibrate) navigator.vibrate(15);
+        document.body.classList.add("dragmode");
+      }
+      function move(ev) {
+        if (ev.pointerId !== pid) return;
+        if (!drag) { if (Math.abs(ev.clientX - sx) > 6 || Math.abs(ev.clientY - sy) > 6) cancel(); return; }
+        ev.preventDefault();
+        row.style.top = (ev.clientY - drag.dy) + "px";
+        var rows = Array.prototype.filter.call(box.children, function (c) { return c.classList.contains("task") && c !== row; });
+        var before = null;
+        for (var i = 0; i < rows.length; i++) { var b = rows[i].getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { before = rows[i]; break; } }
+        if (before) box.insertBefore(drag.ph, before); else box.append(drag.ph);
+        if (ev.clientY < 60) scrollBy(0, -12); else if (ev.clientY > innerHeight - 60) scrollBy(0, 12);
+      }
+      function up() {
+        cancel();
+        if (!drag) return;
+        suppressClick = true; setTimeout(function () { suppressClick = false; }, 50);
+        document.body.classList.remove("dragmode");
+        drag.ph.replaceWith(row);
+        row.classList.remove("dragging"); row.style.width = row.style.left = row.style.top = "";
+        var byId = {}; tasks.forEach(function (t) { byId[t.id] = t; });
+        var order = Array.prototype.filter.call(box.children, function (c) { return c.classList.contains("task"); })
+          .map(function (c) { return byId[c.dataset.id]; }).filter(Boolean);
+        dropped(order, byId[row.dataset.id]);
+      }
+      timer = setTimeout(start, e.pointerType === "mouse" ? 250 : 400);
+      document.addEventListener("pointermove", move, { passive: false });
+      document.addEventListener("pointerup", up);
+      document.addEventListener("pointercancel", up);
+    });
+  }
+  // Stops the page from scrolling under your finger while you drag.
+  document.addEventListener("touchmove", function (e) { if (document.body.classList.contains("dragmode")) e.preventDefault(); }, { passive: false });
+
+  function dropped(order, t) {
+    var i = order.indexOf(t);
+    // The list is sorted by priority, so a task dropped among other priorities takes its neighbour's.
+    var prev = order[i - 1], next = order[i + 1];
+    var np = t.priority;
+    if (prev && np < prev.priority) np = prev.priority;
+    if (next && np > next.priority) np = next.priority;
+    // Fresh numbers for this list, in steps of 10, keeping the order you see.
+    var changes = [];
+    order.forEach(function (x, k) { var v = (k + 1) * 10; if (x.sort !== v) { x.sort = v; changes.push([x.id, v]); } });
+    if (np !== t.priority) {
+      say("Moved to " + plabel(np) + " " + PRIO[np] + ".");
+      change(t, { priority: np });
+    }
+    if (changes.length) enqueue(function () { return api.call("todoReorder", changes.filter(function (c) { return !/^tmp/.test(c[0]); })); });
+    render();
   }
   function section(title, sub, body, cls) {
     var s = el("section", "sec" + (cls ? " " + cls : ""));

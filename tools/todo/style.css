@@ -294,3 +294,10 @@ textarea.ttl{font-size:1.05rem;font-weight:500}
 .task .tsteps{margin:8px 0 0 34px;padding:6px 10px;border-radius:8px;background:var(--ov2)}
 .tinted .tsteps{background:var(--ov)}
 .tinfo{margin-top:10px}
+
+/* drag to reorder (hold, then drag) */
+.task{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tnote{-webkit-user-select:text;user-select:text}
+.task.dragging{position:fixed;z-index:70;margin:0;box-shadow:0 12px 30px rgba(0,0,0,.25);opacity:.95;pointer-events:none;transform:scale(1.01)}
+.task-ph{border:2px dashed var(--line);border-radius:12px;background:transparent}
+body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}

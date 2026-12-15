@@ -39,7 +39,7 @@ var SHEETS = {
   // date: a task's do date, a goal's week (Monday), a milestone's due date. The columns after done_at
   // belong to the To-do tool: area and project hold ids of area/project rows, priority 0-4 (0 = U urgent), due = deadline,
   // steps = JSON list of {t, d}, status '' or 'waiting' (for an area: its colour c0-c9), chair = a sit-and-think task,
-  // sort = order of areas. repeat (3.3) = JSON {every: day|workday|week|month, day, lead}: see repeat_ below.
+  // sort = order of areas, and of tasks within the same priority (drag and drop). repeat (3.3) = JSON {every: day|workday|week|month, day, lead}: see repeat_ below.
   Plan:     ['id', 'kind', 'text', 'date', 'done', 'done_at',
              'area', 'project', 'priority', 'due', 'note', 'steps', 'status', 'chair', 'sort', 'created', 'repeat'],
   Settings: ['key', 'value'],
@@ -75,7 +75,7 @@ var API = {
   saveLabels: saveLabels, getLinks: getLinks, saveLinks: saveLinks,
   createWeekTemplate: createWeekTemplate, shiftToday: shiftToday, editDay: editDay,
   dashboard: dashboard,
-  todoLoad: todoLoad, todoSave: todoSave, todoDone: todoDone, todoDelete: todoDelete, todoImport: todoImport
+  todoLoad: todoLoad, todoSave: todoSave, todoDone: todoDone, todoDelete: todoDelete, todoImport: todoImport, todoReorder: todoReorder
 };
 
 /** Run once from the editor: creates the tabs and the display key, and retires the old secret key. */
@@ -711,7 +711,7 @@ function todoValues_(it, old) {
           kind === 'area' ? '' : prio_(it.priority), due, String(it.note || ''), steps === '[]' ? '' : steps,
           kind === 'task' ? (it.status === 'waiting' ? 'waiting' : '') : kind === 'area' && /^c\d$/.test(String(it.color || '')) ? it.color : '',
           kind === 'task' && !!it.chair,
-          kind === 'area' ? (Number(it.sort) || 0) : '', old ? old.created : now_(),
+          kind === 'area' || kind === 'task' ? (Number(it.sort) || (old && old.sort) || '') : '', old ? old.created : now_(),
           rep ? JSON.stringify(rep) : ''];
 }
 
@@ -731,6 +731,17 @@ function todoSave(it) {
 }
 
 function todoDone(id, done) { return setPlanDone(id, done); }
+
+/** Saves a new order: list of [id, sort]. Only the sort column changes. */
+function todoReorder(list) {
+  if (!Array.isArray(list)) throw new Error('Nothing to reorder.');
+  return withLock_(function () {
+    var sh = SpreadsheetApp.getActive().getSheetByName('Plan'), col = SHEETS.Plan.indexOf('sort') + 1, rows = {};
+    todoRows_().forEach(function (r) { rows[r.id] = r._row; });
+    list.forEach(function (x) { if (rows[x[0]]) sh.getRange(rows[x[0]], col).setValue(Number(x[1]) || ''); });
+    return true;
+  });
+}
 
 /** Deletes an item. An area's projects and tasks go to the Inbox; a project's tasks stay in its area. */
 function todoDelete(id) {
